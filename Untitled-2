@@ -1,0 +1,6 @@
+rm -rf src/components/team src/components/technology src/data/team.ts src/data/technology.ts
+unzip -o nova-platform-v2-phase1-3.zip -d . || unzip -o new-upload/nova-platform-v2-phase1-3.zip -d .
+rm -rf nova-platform-v2-phase1-3.zip new-upload
+git add -A
+git commit -m "NOVA v2: Phases 1-3 futuristic 3D redesign"
+git push origin main
