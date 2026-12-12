@@ -1,13 +1,5 @@
-import type { Metadata } from "next";
-import React from "react";
-import { TeamClient } from "@/components/team/TeamClient";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "NOVA jamoasi",
-  description:
-    "NOVA Science & Olympiad Society tashkiliy tuzilmasi, akademik kengash va yo‘nalish guruhlari.",
-};
-
-export default function TeamPage() {
-  return <TeamClient />;
+export default function TeamRedirectPage() {
+  redirect("/leadership");
 }

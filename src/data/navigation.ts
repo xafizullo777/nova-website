@@ -6,34 +6,35 @@ export interface NavItem {
 
 export const SUBJECT_LINKS: NavItem[] = [
   {
-    label: "Matematika",
+    label: "Mathematics",
     href: "/subjects/mathematics",
-    description: "Algebra, geometriya, kombinatorika va sonlar nazariyasi",
+    description: "Algebra, geometry, combinatorics, and number theory",
   },
   {
-    label: "Fizika",
+    label: "Physics",
     href: "/subjects/physics",
-    description: "Mexanika, elektr, optika va eksperimental tahlil",
+    description: "Mechanics, electromagnetism, optics, and experimental analysis",
   },
   {
-    label: "Ingliz tili",
+    label: "English",
     href: "/subjects/english",
-    description: "Akademik yozuv, tahliliy o‘qish va xalqaro muloqot",
+    description: "Academic writing, critical reading, and global discourse",
   },
   {
-    label: "Dasturlash",
+    label: "Programming",
     href: "/subjects/programming",
-    description: "Algoritmlar, ma'lumotlar tuzilmasi va dasturiy muhandislik",
+    description: "Algorithms, data structures, AI, and software architecture",
   },
 ];
 
 export const PRIMARY_NAV: NavItem[] = [
-  { label: "Bosh sahifa", href: "/" },
-  { label: "Olimpiadalar", href: "/olympiads" },
-  { label: "Tadqiqotlar", href: "/research" },
-  { label: "Texnologiya", href: "/technology" },
-  { label: "Akademik ta'lim", href: "/academics" },
-  { label: "Tadbirlar", href: "/events" },
-  { label: "NOVA jamoasi", href: "/team" },
-  { label: "Biz haqimizda", href: "/about" },
+  { label: "Home", href: "/" },
+  { label: "About", href: "/about" },
+  { label: "Leadership", href: "/leadership" },
+  { label: "Departments", href: "/departments" },
+  { label: "Olympiads", href: "/olympiads" },
+  { label: "Research", href: "/research" },
+  { label: "Events", href: "/events" },
+  { label: "Membership", href: "/membership" },
+  { label: "Contact", href: "/contact" },
 ];

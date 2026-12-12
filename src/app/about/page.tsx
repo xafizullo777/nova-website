@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import React from "react";
 import { AboutClient } from "@/components/about/AboutClient";
 
 export const metadata: Metadata = {
-  title: "Biz haqimizda",
+  title: "About NOVA",
   description:
-    "NOVA Science & Olympiad Society missiyasi, to‘rt qadriyati va platforma rivojlanish yo‘l xaritasi.",
+    "Mission, vision, and guiding principles of NOVA Science & Olympiad Society.",
 };
 
 export default function AboutPage() {

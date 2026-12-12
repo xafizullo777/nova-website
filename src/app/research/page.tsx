@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import React from "react";
 import { ResearchClient } from "@/components/research/ResearchClient";
 
 export const metadata: Metadata = {
-  title: "Tadqiqotlar",
+  title: "Research & Innovation",
   description:
-    "Ilmiy loyihalar, tadqiqot maqolalari, rahbar ustozlar va natijalar taqdimotlari.",
+    "Student scientific research, academic papers, AI experiments, and engineering prototypes at NOVA.",
 };
 
 export default function ResearchPage() {

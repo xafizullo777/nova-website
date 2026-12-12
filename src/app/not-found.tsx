@@ -1,39 +1,37 @@
-import React from "react";
-import { Compass, ArrowLeft, Trophy } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import Link from "next/link";
+import { ArrowLeft, Compass } from "lucide-react";
 
 export default function NotFound() {
   return (
-    <section className="relative overflow-hidden py-24 sm:py-32">
-      <div className="nova-container flex flex-col items-center text-center">
-        <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-nova-navy text-nova-gold shadow-academic mb-6">
-          <Compass className="h-8 w-8" />
-        </div>
-
-        <p className="font-mono text-xs uppercase tracking-[0.26em] text-nova-blue dark:text-nova-gold">
-          Xatolik 404
-        </p>
-
-        <h1 className="mt-3 font-serif text-4xl sm:text-5xl font-bold text-nova-navy dark:text-nova-white">
-          Sahifa topilmadi
-        </h1>
-
-        <p className="mt-4 max-w-lg text-sm sm:text-base text-nova-navy/70 dark:text-nova-white/70 leading-relaxed">
-          Siz qidirayotgan manzil ko‘chirilgan yoki mavjud emas. NOVA platformasining
-          bosh sahifasiga qaytishingiz yoki olimpiadalar bo‘limini ko‘rishingiz mumkin.
-        </p>
-
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <Button href="/" variant="primary" size="lg">
-            <ArrowLeft className="h-4 w-4" />
-            Bosh sahifaga qaytish
-          </Button>
-          <Button href="/olympiads" variant="outline" size="lg">
-            <Trophy className="h-4 w-4" />
-            Olimpiadalar bo‘limi
-          </Button>
-        </div>
+    <div className="mx-auto flex min-h-[70vh] max-w-2xl flex-col items-center justify-center px-4 py-20 text-center">
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-nova-gold/30 bg-nova-gold/10 text-nova-gold">
+        <Compass className="h-8 w-8" />
       </div>
-    </section>
+      <p className="mt-6 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-nova-gold">
+        Error 404
+      </p>
+      <h1 className="mt-2 font-serif text-4xl font-bold text-nova-navy dark:text-nova-white">
+        Coordinates Not Found
+      </h1>
+      <p className="mt-3 text-sm leading-relaxed text-nova-navy/70 dark:text-nova-white/70">
+        The page you requested does not exist or has moved within the NOVA
+        Science &amp; Olympiad Society platform.
+      </p>
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 rounded-xl bg-nova-gold px-5 py-2.5 text-sm font-semibold text-nova-navy transition hover:bg-nova-gold-light"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Return Home
+        </Link>
+        <Link
+          href="/departments"
+          className="inline-flex items-center gap-2 rounded-xl border border-nova-navy/15 px-5 py-2.5 text-sm font-semibold text-nova-navy transition hover:border-nova-gold dark:border-white/15 dark:text-nova-white"
+        >
+          Explore Departments
+        </Link>
+      </div>
+    </div>
   );
 }

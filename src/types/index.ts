@@ -2,10 +2,20 @@ export type SubjectSlug = "mathematics" | "physics" | "english" | "programming";
 
 export type GradeCategory = "5–6" | "7–8" | "9–11";
 
+export type UserRole = "student" | "teacher" | "mentor" | "admin";
+
+export type AccountStatus = "active" | "email_unverified" | "suspended";
+
+export type MembershipStatus =
+  | "not_applied"
+  | "pending"
+  | "approved"
+  | "rejected";
+
 export type OlympiadStatus =
-  | "Ro‘yxat ochiq"
-  | "Rejalashtirilgan"
-  | "Tayyorgarlik bosqichida";
+  | "Registration Open"
+  | "Scheduled"
+  | "In Preparation";
 
 export interface OlympiadItem {
   id: string;
@@ -21,6 +31,7 @@ export interface OlympiadItem {
   description: string;
   topics: string[];
   stages: string[];
+  rules: string[];
   isSample: true;
 }
 
@@ -34,7 +45,7 @@ export interface SubjectTrack {
 export interface SubjectDetail {
   slug: SubjectSlug;
   name: string;
-  englishName: string;
+  shortTitle: string;
   tagline: string;
   shortDescription: string;
   overview: string;
@@ -48,15 +59,16 @@ export interface SubjectDetail {
   resources: {
     title: string;
     type: string;
-    level: GradeCategory | "Barcha sinflar";
+    level: GradeCategory | "All Grades";
     note: string;
   }[];
 }
 
 export type ResearchCategory =
-  | "Ilmiy loyiha"
-  | "Tadqiqot maqolasi"
-  | "Taqdimot va natija";
+  | "Scientific Project"
+  | "Research Paper"
+  | "Tech & AI Innovation"
+  | "Presentation";
 
 export interface ResearchItem {
   id: string;
@@ -69,48 +81,14 @@ export interface ResearchItem {
   methodology: string;
   outcome: string;
   presentationFormat: string;
-  isSample: true;
-}
-
-export type TechCategory =
-  | "Dasturlash"
-  | "Sun'iy intellekt"
-  | "Hackathon"
-  | "Fizika va dasturlash";
-
-export interface TechProject {
-  id: string;
-  title: string;
-  category: TechCategory;
-  stack: string[];
-  summary: string;
-  objective: string;
-  stage: string;
-  isSample: true;
-}
-
-export type AcademicCategory =
-  | "Qo‘shimcha darslar"
-  | "Seminarlar"
-  | "Master-klasslar"
-  | "Kitoblar va resurslar"
-  | "Mantiqiy fikrlash";
-
-export interface AcademicProgram {
-  id: string;
-  title: string;
-  category: AcademicCategory;
-  audience: GradeCategory | "Barcha sinflar";
-  scheduleFormat: string;
-  summary: string;
-  outcomes: string[];
+  stack?: string[];
   isSample: true;
 }
 
 export type EventCategory =
-  | "NOVA tadbiri"
-  | "Maktablararo hamkorlik"
-  | "Xalqaro tanlov";
+  | "NOVA Event"
+  | "Inter-School Collaboration"
+  | "International Competition";
 
 export interface EventItem {
   id: string;
@@ -124,12 +102,24 @@ export interface EventItem {
   isSample: true;
 }
 
-export interface TeamDepartment {
+export interface LeadershipPosition {
   id: string;
-  name: string;
   roleTitle: string;
-  focus: string;
+  division: string;
+  mandate: string;
   responsibilities: string[];
+  holderName: string | null;
   statusLabel: string;
+  isEditablePlaceholder: true;
+}
+
+export interface AcademicProgram {
+  id: string;
+  title: string;
+  category: string;
+  audience: GradeCategory | "All Grades";
+  scheduleFormat: string;
+  summary: string;
+  outcomes: string[];
   isSample: true;
 }

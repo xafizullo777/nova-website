@@ -1,243 +1,189 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import {
-  FileText,
-  FlaskConical,
-  Presentation,
-  Search,
-  UserCheck,
-  Users,
-  ArrowRight,
-} from "lucide-react";
+import { useState, useMemo } from "react";
+import { FlaskConical, User, Sparkles, ArrowUpRight, Cpu } from "lucide-react";
 import type { ResearchCategory, ResearchItem } from "@/types";
 import { SAMPLE_RESEARCH } from "@/data/research";
-import { SectionHeader } from "@/components/ui/SectionHeader";
+import { PageHero } from "@/components/ui/PageHero";
 import { SampleNotice } from "@/components/ui/SampleNotice";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { Modal } from "@/components/ui/Modal";
+import { EmptyState } from "@/components/ui/EmptyState";
 
-const CATEGORIES: Array<ResearchCategory | "Barchasi"> = [
-  "Barchasi",
-  "Ilmiy loyiha",
-  "Tadqiqot maqolasi",
-  "Taqdimot va natija",
+const RESEARCH_CATEGORIES: (ResearchCategory | "All")[] = [
+  "All",
+  "Scientific Project",
+  "Research Paper",
+  "Tech & AI Innovation",
+  "Presentation",
 ];
 
 export function ResearchClient() {
-  const [category, setCategory] = useState<ResearchCategory | "Barchasi">("Barchasi");
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<ResearchItem | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<
+    ResearchCategory | "All"
+  >("All");
+  const [activeItem, setActiveItem] = useState<ResearchItem | null>(null);
 
-  const items = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return SAMPLE_RESEARCH.filter((item) => {
-      const catOk = category === "Barchasi" || item.category === category;
-      const qOk =
-        !q ||
-        item.title.toLowerCase().includes(q) ||
-        item.field.toLowerCase().includes(q) ||
-        item.summary.toLowerCase().includes(q);
-      return catOk && qOk;
-    });
-  }, [category, query]);
+  const filteredItems = useMemo(() => {
+    if (selectedCategory === "All") return SAMPLE_RESEARCH;
+    return SAMPLE_RESEARCH.filter((item) => item.category === selectedCategory);
+  }, [selectedCategory]);
 
   return (
-    <div className="py-12 sm:py-16">
-      <div className="nova-container space-y-10">
-        <SectionHeader
-          eyebrow="Investigate • Ilmiy tadqiqotlar"
-          title="Ilmiy Loyihalar, Maqolalar va Taqdimotlar"
-          description="NOVA tadqiqot yo‘nalishi o‘quvchilarda ilmiy gipoteza qo‘yish, rahbar ustoz bilan izlanish olib borish va natijalarni akademik mezonlarda taqdim etish ko‘nikmasini rivojlantiradi."
-        />
+    <div>
+      <PageHero
+        eyebrow="Discovery & Engineering"
+        title="Research & Innovation"
+        description="Student-led scientific investigations, peer-reviewed research papers, AI & software prototypes, and technical symposium presentations mentored by NOVA faculty."
+        badgeText="Scientific Inquiry + Tech Labs"
+      />
 
-        <SampleNotice />
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <SampleNotice message="Representative sample research and technology entries are displayed to demonstrate the NOVA publication format. Official student papers and approved prototypes will be published upon faculty review." />
 
-        {/* Research Pillars Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {[
-            {
-              icon: <FlaskConical className="h-5 w-5" />,
-              title: "Ilmiy loyihalar",
-              text: "Aniq muammo, metodologiya va amaliy tahlilga asoslangan o‘quvchi loyihalari.",
-            },
-            {
-              icon: <FileText className="h-5 w-5" />,
-              title: "Tadqiqot maqolalari",
-              text: "Abstrakt, metodika, natija va manbalar tizimiga rioya qilingan akademik ishlar.",
-            },
-            {
-              icon: <Presentation className="h-5 w-5" />,
-              title: "Natijalar va taqdimotlar",
-              text: "Poster sessiyalari, kollokviumlar va hakamlar oldida ochiq ilmiy himoya.",
-            },
-          ].map((pillar) => (
-            <div key={pillar.title} className="nova-card p-5 space-y-2.5">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-nova-blue/10 dark:bg-nova-gold/15 text-nova-blue dark:text-nova-gold">
-                {pillar.icon}
-              </div>
-              <h2 className="font-serif text-lg font-bold text-nova-navy dark:text-nova-white">
-                {pillar.title}
-              </h2>
-              <p className="text-sm text-nova-navy/70 dark:text-nova-white/70 leading-relaxed">
-                {pillar.text}
-              </p>
-            </div>
+        {/* Category Tabs */}
+        <div className="mt-8 flex flex-wrap gap-2">
+          {RESEARCH_CATEGORIES.map((category) => (
+            <button
+              key={category}
+              type="button"
+              onClick={() => setSelectedCategory(category)}
+              className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                selectedCategory === category
+                  ? "bg-nova-gold text-nova-navy"
+                  : "border border-nova-navy/15 bg-white text-nova-navy/75 hover:border-nova-gold/50 dark:border-white/15 dark:bg-nova-navy-light/50 dark:text-nova-white/75"
+              }`}
+            >
+              {category}
+            </button>
           ))}
         </div>
 
-        {/* Filters */}
-        <div className="nova-card p-4 sm:p-5 flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Tadqiqot turi bo‘yicha filtrlash">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors nova-focus-ring ${
-                  category === cat
-                    ? "bg-nova-navy text-nova-white dark:bg-nova-gold dark:text-nova-navy"
-                    : "bg-nova-navy/5 text-nova-navy/75 hover:bg-nova-navy/10 dark:bg-white/5 dark:text-white/75 dark:hover:bg-white/10"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          <div className="relative w-full lg:w-80">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-nova-navy/45 dark:text-white/45" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Mavzu yoki soha bo‘yicha qidirish..."
-              aria-label="Tadqiqotlarni qidirish"
-              className="w-full rounded-xl border border-nova-navy/15 dark:border-white/15 bg-nova-white/60 dark:bg-nova-navy-deep/70 pl-10 pr-4 py-2 text-sm text-nova-navy dark:text-nova-white placeholder:text-nova-navy/45 dark:placeholder:text-white/45 nova-focus-ring"
+        {/* Cards */}
+        <div className="mt-8">
+          {filteredItems.length === 0 ? (
+            <EmptyState
+              title="No research entries in this category"
+              description="Select another category to view sample scientific and technology projects."
+              actionLabel="Show All"
+              onAction={() => setSelectedCategory("All")}
             />
-          </div>
-        </div>
-
-        {/* Research List */}
-        {items.length === 0 ? (
-          <EmptyState
-            title="Mos tadqiqot materiali topilmadi"
-            description="Qidiruv so‘rovi yoki tanlangan toifa bo‘yicha namunaviy tadqiqot topilmadi."
-            actionLabel="Barchasini ko‘rsatish"
-            onAction={() => {
-              setCategory("Barchasi");
-              setQuery("");
-            }}
-          />
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {items.map((item) => (
-              <article
-                key={item.id}
-                className="nova-card nova-card-hover p-6 flex flex-col justify-between space-y-5"
-              >
-                <div className="space-y-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="blue">{item.category}</Badge>
-                      <Badge variant="neutral">{item.field}</Badge>
+          ) : (
+            <div className="grid gap-6 md:grid-cols-2">
+              {filteredItems.map((item) => (
+                <article
+                  key={item.id}
+                  className="group flex flex-col justify-between rounded-2xl border border-nova-navy/10 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-nova-gold/40 hover:shadow-lg dark:border-white/10 dark:bg-nova-navy-light/55"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="gold">{item.category}</Badge>
+                        <Badge variant="blue">{item.field}</Badge>
+                      </div>
+                      {item.isSample && (
+                        <span className="rounded-md border border-nova-navy/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-nova-navy/55 dark:border-white/15 dark:text-nova-white/55">
+                          Sample
+                        </span>
+                      )}
                     </div>
-                    <Badge variant="sample">Namuna</Badge>
+
+                    <h3 className="mt-4 font-serif text-xl font-bold text-nova-navy transition-colors group-hover:text-nova-blue dark:text-nova-white dark:group-hover:text-nova-gold">
+                      {item.title}
+                    </h3>
+
+                    <p className="mt-2.5 text-sm leading-relaxed text-nova-navy/75 dark:text-nova-white/75">
+                      {item.summary}
+                    </p>
+
+                    {item.stack && item.stack.length > 0 && (
+                      <div className="mt-4 flex flex-wrap gap-1.5">
+                        {item.stack.map((tech) => (
+                          <span
+                            key={tech}
+                            className="inline-flex items-center gap-1 rounded-md border border-nova-navy/10 bg-nova-navy/[0.03] px-2.5 py-1 text-[11px] font-medium text-nova-navy/75 dark:border-white/10 dark:bg-white/[0.04] dark:text-nova-white/75"
+                          >
+                            <Cpu className="h-3 w-3 text-nova-gold" />
+                            {tech}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
-                  <h3 className="font-serif text-xl sm:text-2xl font-bold leading-snug text-nova-navy dark:text-nova-white">
-                    {item.title}
-                  </h3>
-
-                  <p className="text-sm text-nova-navy/70 dark:text-nova-white/70 leading-relaxed">
-                    {item.summary}
-                  </p>
-
-                  <dl className="space-y-2 rounded-xl bg-nova-white/80 dark:bg-nova-navy-deep/55 border border-nova-navy/8 dark:border-white/10 p-3.5 text-xs">
-                    <div className="flex items-start gap-2">
-                      <Users className="h-3.5 w-3.5 shrink-0 mt-0.5 text-nova-blue dark:text-nova-gold" />
-                      <div>
-                        <dt className="inline font-semibold text-nova-navy dark:text-nova-white">
-                          Loyiha mualliflari:{" "}
-                        </dt>
-                        <dd className="inline text-nova-navy/75 dark:text-nova-white/75">
-                          {item.authors.join(", ")}
-                        </dd>
-                      </div>
+                  <div className="mt-6 flex items-center justify-between border-t border-nova-navy/10 pt-4 text-xs dark:border-white/10">
+                    <div className="flex items-center gap-1.5 text-nova-navy/65 dark:text-nova-white/65">
+                      <User className="h-3.5 w-3.5 text-nova-gold" />
+                      <span>{item.mentor}</span>
                     </div>
-
-                    <div className="flex items-start gap-2">
-                      <UserCheck className="h-3.5 w-3.5 shrink-0 mt-0.5 text-nova-blue dark:text-nova-gold" />
-                      <div>
-                        <dt className="inline font-semibold text-nova-navy dark:text-nova-white">
-                          Rahbar ustoz:{" "}
-                        </dt>
-                        <dd className="inline text-nova-navy/75 dark:text-nova-white/75">
-                          {item.mentor}
-                        </dd>
-                      </div>
-                    </div>
-                  </dl>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-nova-navy/8 dark:border-white/10 pt-4">
-                  <span className="text-xs text-nova-navy/60 dark:text-nova-white/60">
-                    {item.presentationFormat}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setSelected(item)}
-                  >
-                    Tafsilotlar
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveItem(item)}
+                      className="inline-flex items-center gap-1 font-semibold text-nova-blue hover:text-nova-gold dark:text-nova-gold"
+                    >
+                      Inspect Abstract
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       <Modal
-        isOpen={Boolean(selected)}
-        onClose={() => setSelected(null)}
-        title={selected?.title ?? ""}
-        subtitle={selected ? `${selected.category} • ${selected.field} • Namuna` : undefined}
+        isOpen={Boolean(activeItem)}
+        onClose={() => setActiveItem(null)}
+        title={activeItem?.title ?? ""}
+        subtitle={
+          activeItem ? `${activeItem.category} • ${activeItem.field}` : undefined
+        }
       >
-        {selected && (
-          <div className="space-y-5 text-sm text-nova-navy/80 dark:text-nova-white/80">
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="blue">{selected.category}</Badge>
-              <Badge variant="sample">Namuna yozuv</Badge>
+        {activeItem && (
+          <div className="space-y-5 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="gold">{activeItem.category}</Badge>
+              <Badge variant="blue">{activeItem.presentationFormat}</Badge>
+              {activeItem.isSample && <Badge variant="neutral">Sample</Badge>}
             </div>
-            <p className="leading-relaxed">{selected.summary}</p>
-            <div className="space-y-3 rounded-xl border border-nova-navy/10 dark:border-white/10 p-4 bg-nova-white/60 dark:bg-nova-navy-deep/50">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-nova-blue dark:text-nova-gold">
-                  Metodologiya
-                </p>
-                <p className="mt-1">{selected.methodology}</p>
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-nova-blue dark:text-nova-gold">
-                  Kutilayotgan natija
-                </p>
-                <p className="mt-1">{selected.outcome}</p>
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-nova-blue dark:text-nova-gold">
-                  Taqdimot formati
-                </p>
-                <p className="mt-1">{selected.presentationFormat}</p>
-              </div>
+
+            <div>
+              <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-nova-navy/60 dark:text-nova-white/60">
+                <FlaskConical className="h-3.5 w-3.5 text-nova-gold" />
+                Summary
+              </h4>
+              <p className="mt-1.5 leading-relaxed text-nova-navy/80 dark:text-nova-white/80">
+                {activeItem.summary}
+              </p>
             </div>
-            <div className="flex justify-end">
-              <Button variant="primary" size="sm" onClick={() => setSelected(null)}>
-                Yopish
-              </Button>
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-nova-navy/60 dark:text-nova-white/60">
+                Methodology
+              </h4>
+              <p className="mt-1.5 leading-relaxed text-nova-navy/80 dark:text-nova-white/80">
+                {activeItem.methodology}
+              </p>
+            </div>
+
+            <div>
+              <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-nova-navy/60 dark:text-nova-white/60">
+                <Sparkles className="h-3.5 w-3.5 text-nova-gold" />
+                Expected Outcome
+              </h4>
+              <p className="mt-1.5 leading-relaxed text-nova-navy/80 dark:text-nova-white/80">
+                {activeItem.outcome}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-nova-navy/10 bg-nova-navy/[0.025] p-4 text-xs dark:border-white/10 dark:bg-white/[0.03]">
+              <p className="text-nova-navy/75 dark:text-nova-white/75">
+                <strong>Contributors:</strong> {activeItem.authors.join(", ")}
+              </p>
+              <p className="mt-1 text-nova-navy/75 dark:text-nova-white/75">
+                <strong>Supervision:</strong> {activeItem.mentor}
+              </p>
             </div>
           </div>
         )}

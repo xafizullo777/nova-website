@@ -25,21 +25,38 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://nova-website-roan.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "NOVA — Science & Olympiad Society",
     template: "%s | NOVA Science & Olympiad Society",
   },
   description:
-    "LEARN. INVESTIGATE. COMPETE. CREATE. Maktab o‘quvchilari uchun olimpiadalar, ilmiy tadqiqotlar, texnologiya va akademik rivojlanish platformasi.",
+    "LEARN. INVESTIGATE. COMPETE. CREATE. An ambitious community of students exploring science, mastering knowledge, and creating tomorrow’s innovations.",
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: SITE_URL,
+    siteName: "NOVA Science & Olympiad Society",
+    title: "NOVA — Science & Olympiad Society",
+    description:
+      "Explore Beyond Limits. Mathematics, Physics, English, Programming, Scientific Research, and Academic Olympiads.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "NOVA — Science & Olympiad Society",
+    description: "LEARN. INVESTIGATE. COMPETE. CREATE.",
+  },
 };
 
 const themeInitScript = `
   (function() {
     try {
       var stored = localStorage.getItem('nova-theme');
-      var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      if (stored === 'dark' || (!stored && prefersDark)) {
+      if (stored !== 'light') {
         document.documentElement.classList.add('dark');
       }
     } catch (e) {}
@@ -53,7 +70,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="uz"
+      lang="en"
       suppressHydrationWarning
       className={`${inter.variable} ${cormorant.variable} ${jetbrainsMono.variable}`}
     >
@@ -66,7 +83,7 @@ export default function RootLayout({
             href="#main-content"
             className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-nova-gold focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-nova-navy"
           >
-            Asosiy kontentga o‘tish
+            Skip to main content
           </a>
           <Navbar />
           <main id="main-content" className="flex-1">

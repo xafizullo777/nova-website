@@ -17,11 +17,11 @@
   }
 
   body {
-    @apply bg-nova-white text-nova-navy dark:bg-nova-navy-deep dark:text-nova-white transition-colors duration-300;
+    @apply bg-nova-white text-nova-navy dark:bg-nova-navy-deep dark:text-nova-white transition-colors duration-300 overflow-x-hidden;
   }
 
   ::selection {
-    background-color: rgba(214, 173, 85, 0.3);
+    background-color: rgba(214, 173, 85, 0.32);
     color: inherit;
   }
 }
@@ -32,15 +32,27 @@
   }
 
   .nova-glass {
-    @apply bg-white/80 dark:bg-nova-dark-surface/80 backdrop-blur-md border border-nova-navy/10 dark:border-white/10;
+    @apply bg-white/80 dark:bg-nova-dark-surface/75 backdrop-blur-xl border border-nova-navy/10 dark:border-white/10;
+  }
+
+  .nova-glass-spatial {
+    @apply bg-nova-navy/65 backdrop-blur-xl border border-white/[0.12] shadow-academic-lg;
   }
 
   .nova-card {
-    @apply rounded-2xl bg-white dark:bg-nova-dark-surface border border-nova-navy/10 dark:border-white/10 shadow-academic transition-all duration-300;
+    @apply rounded-2xl bg-white dark:bg-nova-dark-surface/90 border border-nova-navy/10 dark:border-white/10 shadow-academic transition-all duration-300;
   }
 
   .nova-card-hover {
-    @apply hover:-translate-y-1 hover:border-nova-blue/40 dark:hover:border-nova-gold/45 hover:shadow-academic-lg;
+    @apply hover:-translate-y-1 hover:border-nova-blue/45 dark:hover:border-nova-gold/45 hover:shadow-academic-lg;
+  }
+
+  .nova-spatial-bg {
+    background-color: #070e1d;
+    background-image:
+      radial-gradient(ellipse 65% 55% at 72% 32%, rgba(49, 86, 163, 0.34), transparent 65%),
+      radial-gradient(ellipse 45% 40% at 22% 78%, rgba(214, 173, 85, 0.14), transparent 60%),
+      radial-gradient(ellipse 35% 35% at 82% 80%, rgba(99, 102, 241, 0.12), transparent 65%);
   }
 
   .nova-focus-ring {
@@ -48,7 +60,6 @@
   }
 }
 
-/* Reduced motion accessibility */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

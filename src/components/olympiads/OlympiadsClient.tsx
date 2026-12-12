@@ -1,46 +1,71 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Search, SlidersHorizontal, ArrowUpRight } from "lucide-react";
-import Link from "next/link";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { Search, SlidersHorizontal, Trophy } from "lucide-react";
 import type { GradeCategory, OlympiadItem, SubjectSlug } from "@/types";
 import { SAMPLE_OLYMPIADS } from "@/data/olympiads";
 import { SUBJECT_LIST } from "@/data/subjects";
-import { SectionHeader } from "@/components/ui/SectionHeader";
+import { PageHero } from "@/components/ui/PageHero";
 import { SampleNotice } from "@/components/ui/SampleNotice";
-import { OlympiadCard } from "./OlympiadCard";
-import { OlympiadDetailModal } from "./OlympiadDetailModal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CardSkeleton } from "@/components/ui/Skeleton";
+import { OlympiadCard } from "@/components/olympiads/OlympiadCard";
+import { OlympiadDetailModal } from "@/components/olympiads/OlympiadDetailModal";
 
-const GRADE_FILTERS: Array<GradeCategory | "all"> = ["all", "5–6", "7–8", "9–11"];
+const GRADE_FILTERS: { label: string; value: GradeCategory | "all" }[] = [
+  { label: "All Grades", value: "all" },
+  { label: "Grades 5–6", value: "5–6" },
+  { label: "Grades 7–8", value: "7–8" },
+  { label: "Grades 9–11", value: "9–11" },
+];
 
 export function OlympiadsClient() {
-  const [selectedSubject, setSelectedSubject] = useState<SubjectSlug | "all">("all");
-  const [selectedGrade, setSelectedGrade] = useState<GradeCategory | "all">("all");
+  const [selectedSubject, setSelectedSubject] = useState<SubjectSlug | "all">(
+    "all"
+  );
+  const [selectedGrade, setSelectedGrade] = useState<GradeCategory | "all">(
+    "all"
+  );
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeOlympiad, setActiveOlympiad] = useState<OlympiadItem | null>(
+    null
+  );
   const [isFiltering, setIsFiltering] = useState(false);
-  const [activeOlympiad, setActiveOlympiad] = useState<OlympiadItem | null>(null);
+  const filterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const triggerFilterTransition = (callback: () => void) => {
+  useEffect(() => {
+    return () => {
+      if (filterTimerRef.current) {
+        clearTimeout(filterTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerFilterPulse = () => {
+    if (filterTimerRef.current) {
+      clearTimeout(filterTimerRef.current);
+    }
     setIsFiltering(true);
-    callback();
-    window.setTimeout(() => setIsFiltering(false), 180);
+    filterTimerRef.current = setTimeout(() => {
+      setIsFiltering(false);
+      filterTimerRef.current = null;
+    }, 140);
   };
 
   const filteredOlympiads = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim().toLowerCase();
     return SAMPLE_OLYMPIADS.filter((item) => {
-      const matchesSubject =
+      const matchSubject =
         selectedSubject === "all" || item.subjectSlug === selectedSubject;
-      const matchesGrade =
+      const matchGrade =
         selectedGrade === "all" || item.gradeCategory === selectedGrade;
-      const matchesQuery =
-        !query ||
-        item.title.toLowerCase().includes(query) ||
-        item.subjectName.toLowerCase().includes(query) ||
-        item.description.toLowerCase().includes(query);
-      return matchesSubject && matchesGrade && matchesQuery;
+      const matchQuery =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        item.subjectName.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.topics.some((t) => t.toLowerCase().includes(q));
+      return matchSubject && matchGrade && matchQuery;
     });
   }, [selectedSubject, selectedGrade, searchQuery]);
 
@@ -51,140 +76,140 @@ export function OlympiadsClient() {
   };
 
   return (
-    <div className="py-12 sm:py-16 space-y-12">
-      <div className="nova-container space-y-8">
-        <SectionHeader
-          eyebrow="NOVA Olimpiadalar Tizimi"
-          title="Akademik Olimpiadalar va Sinf Toifalari"
-          description="To‘rtta asosiy fan bo‘yicha 5–6, 7–8 va 9–11-sinf o‘quvchilari uchun mo‘ljallangan tizimli olimpiada formati. Har bir yo‘nalishning alohida tayyorgarlik dasturi mavjud."
-        />
+    <div>
+      <PageHero
+        eyebrow="Academic Competitions"
+        title="NOVA Olympiads"
+        description="Structured, fair, and transparent academic olympiads across Mathematics, Physics, English, and Programming for Grades 5–6, 7–8, and 9–11."
+        badgeText="4 Subjects • 3 Grade Tiers"
+      />
 
-        <SampleNotice />
-
-        {/* Quick Subject Navigation Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {SUBJECT_LIST.map((subj) => (
-            <Link
-              key={subj.slug}
-              href={`/subjects/${subj.slug}`}
-              className="group nova-card nova-card-hover p-4 flex items-center justify-between gap-3 nova-focus-ring"
-            >
-              <div>
-                <p className="text-xs font-medium text-nova-blue dark:text-nova-gold">
-                  {subj.englishName}
-                </p>
-                <p className="font-serif text-lg font-bold text-nova-navy dark:text-nova-white">
-                  {subj.name}
-                </p>
-              </div>
-              <ArrowUpRight className="h-4 w-4 text-nova-navy/45 dark:text-white/45 group-hover:text-nova-blue dark:group-hover:text-nova-gold transition-colors" />
-            </Link>
-          ))}
-        </div>
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <SampleNotice message="Sample olympiad structures are shown below to illustrate format, rules, and grade divisions. Official dates, verified rankings, and winners will be published once announced by the NOVA Olympiad Committee." />
 
         {/* Filter Bar */}
-        <div className="nova-card p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-4 justify-between">
-            <div className="relative flex-1 max-w-md">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-nova-navy/45 dark:text-white/45" />
+        <div className="mt-8 rounded-2xl border border-nova-navy/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-nova-navy-light/50">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative flex-1 lg:max-w-md">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-nova-navy/40 dark:text-nova-white/40" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Olimpiada nomi yoki fan bo‘yicha qidirish..."
-                aria-label="Olimpiadalarni qidirish"
-                className="w-full rounded-xl border border-nova-navy/15 dark:border-white/15 bg-nova-white/60 dark:bg-nova-navy-deep/70 pl-10 pr-4 py-2.5 text-sm text-nova-navy dark:text-nova-white placeholder:text-nova-navy/45 dark:placeholder:text-white/45 nova-focus-ring"
+                placeholder="Search by olympiad title, subject, or topic..."
+                aria-label="Search olympiads"
+                className="w-full rounded-xl border border-nova-navy/15 bg-transparent py-2.5 pl-10 pr-4 text-sm text-nova-navy outline-none transition focus:border-nova-gold dark:border-white/15 dark:text-nova-white"
               />
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-nova-navy/65 dark:text-nova-white/65">
-              <SlidersHorizontal className="h-4 w-4 text-nova-blue dark:text-nova-gold" />
-              <span>Topildi: {filteredOlympiads.length} ta namuna format</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-nova-navy/60 dark:text-nova-white/60">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-nova-gold" />
+                Grade:
+              </span>
+              {GRADE_FILTERS.map((grade) => (
+                <button
+                  key={grade.value}
+                  type="button"
+                  onClick={() => {
+                    setSelectedGrade(grade.value);
+                    triggerFilterPulse();
+                  }}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    selectedGrade === grade.value
+                      ? "bg-nova-gold text-nova-navy"
+                      : "border border-nova-navy/15 text-nova-navy/75 hover:border-nova-gold/50 dark:border-white/15 dark:text-nova-white/75"
+                  }`}
+                >
+                  {grade.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="flex flex-col md:flex-row gap-4 md:items-center md:justify-between border-t border-nova-navy/8 dark:border-white/10 pt-4">
-            {/* Subject filter pills */}
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Fan bo‘yicha filtrlash">
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-nova-navy/10 pt-4 dark:border-white/10">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSubject("all");
+                triggerFilterPulse();
+              }}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                selectedSubject === "all"
+                  ? "bg-nova-blue text-nova-white"
+                  : "bg-nova-navy/[0.04] text-nova-navy/75 hover:bg-nova-navy/10 dark:bg-white/[0.05] dark:text-nova-white/75 dark:hover:bg-white/10"
+              }`}
+            >
+              All Subjects
+            </button>
+            {SUBJECT_LIST.map((subj) => (
               <button
+                key={subj.slug}
                 type="button"
-                onClick={() =>
-                  triggerFilterTransition(() => setSelectedSubject("all"))
-                }
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors nova-focus-ring ${
-                  selectedSubject === "all"
-                    ? "bg-nova-navy text-nova-white dark:bg-nova-gold dark:text-nova-navy"
-                    : "bg-nova-navy/5 text-nova-navy/75 hover:bg-nova-navy/10 dark:bg-white/5 dark:text-white/75 dark:hover:bg-white/10"
+                onClick={() => {
+                  setSelectedSubject(subj.slug);
+                  triggerFilterPulse();
+                }}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                  selectedSubject === subj.slug
+                    ? "bg-nova-blue text-nova-white"
+                    : "bg-nova-navy/[0.04] text-nova-navy/75 hover:bg-nova-navy/10 dark:bg-white/[0.05] dark:text-nova-white/75 dark:hover:bg-white/10"
                 }`}
               >
-                Barcha fanlar
+                {subj.shortTitle}
               </button>
-              {SUBJECT_LIST.map((subj) => (
-                <button
-                  key={subj.slug}
-                  type="button"
-                  onClick={() =>
-                    triggerFilterTransition(() => setSelectedSubject(subj.slug))
-                  }
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors nova-focus-ring ${
-                    selectedSubject === subj.slug
-                      ? "bg-nova-navy text-nova-white dark:bg-nova-gold dark:text-nova-navy"
-                      : "bg-nova-navy/5 text-nova-navy/75 hover:bg-nova-navy/10 dark:bg-white/5 dark:text-white/75 dark:hover:bg-white/10"
-                  }`}
-                >
-                  {subj.name}
-                </button>
-              ))}
-            </div>
-
-            {/* Grade filter pills */}
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Sinf toifasi bo‘yicha filtrlash">
-              {GRADE_FILTERS.map((grade) => (
-                <button
-                  key={grade}
-                  type="button"
-                  onClick={() =>
-                    triggerFilterTransition(() => setSelectedGrade(grade))
-                  }
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors nova-focus-ring ${
-                    selectedGrade === grade
-                      ? "bg-nova-blue text-white dark:bg-nova-blue-light"
-                      : "border border-nova-navy/12 dark:border-white/12 text-nova-navy/75 dark:text-white/75 hover:border-nova-blue dark:hover:border-nova-gold"
-                  }`}
-                >
-                  {grade === "all" ? "Barcha sinflar" : `${grade}-sinf`}
-                </button>
-              ))}
-            </div>
+            ))}
           </div>
         </div>
 
-        {/* Grid / Skeleton / EmptyState */}
-        {isFiltering ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-        ) : filteredOlympiads.length === 0 ? (
-          <EmptyState
-            title="Mos keluvchi olimpiada topilmadi"
-            description="Tanlangan fan, sinf toifasi yoki qidiruv so‘rovi bo‘yicha namuna olimpiada mavjud emas. Filtrlarni tozalab qayta ko‘rishingiz mumkin."
-            actionLabel="Filtrlarni tozalash"
-            onAction={resetFilters}
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredOlympiads.map((olympiad) => (
-              <OlympiadCard
-                key={olympiad.id}
-                olympiad={olympiad}
-                onSelect={setActiveOlympiad}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+        {/* Results Count */}
+        <div className="mt-6 flex items-center justify-between text-xs text-nova-navy/60 dark:text-nova-white/60">
+          <span className="inline-flex items-center gap-1.5">
+            <Trophy className="h-3.5 w-3.5 text-nova-gold" />
+            Showing <strong>{filteredOlympiads.length}</strong> olympiad
+            {filteredOlympiads.length === 1 ? "" : "s"}
+          </span>
+          {(selectedSubject !== "all" ||
+            selectedGrade !== "all" ||
+            searchQuery.trim()) && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="font-semibold text-nova-blue hover:text-nova-gold dark:text-nova-gold"
+            >
+              Reset Filters
+            </button>
+          )}
+        </div>
+
+        {/* Grid */}
+        <div className="mt-6">
+          {isFiltering ? (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((idx) => (
+                <CardSkeleton key={idx} />
+              ))}
+            </div>
+          ) : filteredOlympiads.length === 0 ? (
+            <EmptyState
+              title="No matching olympiads found"
+              description="Try clearing your search query or switching to a different subject or grade group."
+              actionLabel="Reset All Filters"
+              onAction={resetFilters}
+            />
+          ) : (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {filteredOlympiads.map((olympiad) => (
+                <OlympiadCard
+                  key={olympiad.id}
+                  olympiad={olympiad}
+                  onSelect={setActiveOlympiad}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       <OlympiadDetailModal
         olympiad={activeOlympiad}

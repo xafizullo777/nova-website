@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import React from "react";
 import { EventsClient } from "@/components/events/EventsClient";
 
 export const metadata: Metadata = {
-  title: "Tadbirlar",
+  title: "Events",
   description:
-    "NOVA tadbirlari, maktablararo hamkorlik, xalqaro tanlovlar va akademik tadbirlar taqvimi.",
+    "NOVA academic events, inter-school collaborations, and international competition briefings.",
 };
 
 export default function EventsPage() {

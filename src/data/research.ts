@@ -3,70 +3,81 @@ import type { ResearchItem } from "@/types";
 export const SAMPLE_RESEARCH: ResearchItem[] = [
   {
     id: "res-1",
-    title:
-      "O‘rta maktab o‘quvchilari uchun kombinatorik invariantlarni vizual modellashtirish usuli",
-    category: "Ilmiy loyiha",
-    field: "Matematika ta'limi",
-    authors: ["O‘quvchi-tadqiqotchi #1 (Namuna)", "O‘quvchi-tadqiqotchi #2 (Namuna)"],
-    mentor: "Matematika yo‘nalishi ilmiy rahbari (Namuna)",
+    title: "Visualizing Combinatorial Invariants for Secondary Olympiad Learners",
+    category: "Scientific Project",
+    field: "Mathematics Education",
+    authors: ["Student Researcher #1 (Sample)", "Student Researcher #2 (Sample)"],
+    mentor: "Mathematics Faculty Mentor (Sample)",
     summary:
-      "Murakkab olimpiada masalalarida invariant va yarim-invariant g‘oyalarini bosqichma-bosqich grafik sxemalar orqali tushuntirish metodikasi bo‘yicha namunaviy loyiha.",
+      "A structured didactic model illustrating invariant and monovariant arguments through interactive state-space diagrams.",
     methodology:
-      "Adabiyotlar tahlili, tipik masalalar klassifikatsiyasi va taqqoslovchi didaktik model yaratish.",
+      "Literature review, taxonomy of invariant problems, and comparative learning study design.",
     outcome:
-      "Metodik qo‘llanma qoralamasi va o‘quv seminarlari uchun interaktiv slaydlar to‘plami (Namuna).",
-    presentationFormat: "NOVA Yosh Tadqiqotchilar Seminari — Poster va ma'ruza (Namuna)",
+      "Draft methodological paper and interactive seminar slide deck (Sample).",
+    presentationFormat: "NOVA Young Researchers Symposium — Poster & Talk (Sample)",
     isSample: true,
   },
   {
     id: "res-2",
-    title:
-      "Maktab sharoitida havo qarshiligini hisobga olgan holda erkin tushish harakatini tahlil qilish",
-    category: "Tadqiqot maqolasi",
-    field: "Eksperimental fizika",
-    authors: ["O‘quvchi-tadqiqotchi #3 (Namuna)"],
-    mentor: "Fizika yo‘nalishi ilmiy rahbari (Namuna)",
+    title: "Measuring Air Drag Coefficients Using High-Frame-Rate Video Analysis",
+    category: "Research Paper",
+    field: "Experimental Physics",
+    authors: ["Student Researcher #3 (Sample)"],
+    mentor: "Physics Faculty Mentor (Sample)",
     summary:
-      "Oddiy o‘lchov vositalari va video-kadr tahlili yordamida jismlar tushishida qarshilik koeffitsiyentini baholashga bag‘ishlangan namunaviy maqola tuzilmasi.",
+      "Demonstrates accessible experimental physics methodology by tracking free-fall trajectories and quantifying systematic measurement uncertainty.",
     methodology:
-      "Takroriy tajriba o‘lchovlari, grafik chiziqlashtirish va sistematik xatoliklarni hisoblash.",
+      "Repeated controlled drops, frame-by-frame position logging, and non-linear curve fitting.",
     outcome:
-      "Ilmiy maqola formatidagi hisobot va xatoliklar tahlili jadvali (Namuna).",
-    presentationFormat: "Akademik himoya va ochiq muhokama (Namuna)",
+      "Structured research manuscript with full error-propagation tables (Sample).",
+    presentationFormat: "Academic Colloquium Defense (Sample)",
     isSample: true,
   },
   {
     id: "res-3",
-    title:
-      "O‘zbek tilidagi o‘quv matnlarida murakkablik darajasini baholash algoritmlari",
-    category: "Taqdimot va natija",
-    field: "Hisoblash lingvistikasi va AI",
-    authors: ["O‘quvchi-tadqiqotchi #4 (Namuna)", "O‘quvchi-tadqiqotchi #5 (Namuna)"],
-    mentor: "Dasturlash va AI ilmiy rahbari (Namuna)",
+    title: "Algorithmic Graph Visualizer & Complexity Explorer",
+    category: "Tech & AI Innovation",
+    field: "Computer Science",
+    authors: ["Student Engineer #1 (Sample)", "Student Engineer #2 (Sample)"],
+    mentor: "Technology Director / Mentor (Sample)",
     summary:
-      "O‘quv adabiyotlari va ilmiy matnlarning o‘qilish murakkabligini gap uzunligi va leksik zichlik asosida tahlil qiluvchi dastlabki tadqiqot prototipi.",
+      "Interactive web engineering project animating BFS, DFS, and Dijkstra shortest-path exploration step by step.",
     methodology:
-      "Matn korpusini tozalash, statistik ko‘rsatkichlar chiqarish va tajribaviy taqqoslash.",
-    outcome:
-      "Ochiq tahlil hisoboti va kelajakdagi dataset uchun metodologik taklif (Namuna).",
-    presentationFormat: "NOVA Yillik Ilmiy Taqdimot Kuni (Namuna)",
+      "Modular TypeScript graph engine, deterministic step recording, and educational UX testing.",
+    outcome: "Open-source interactive study prototype (Sample).",
+    presentationFormat: "NOVA Hackathon & Tech Showcase (Sample)",
+    stack: ["TypeScript", "Next.js", "Canvas API"],
     isSample: true,
   },
   {
     id: "res-4",
-    title:
-      "Akademik ingliz tilida ilmiy dalillash strukturasini o‘zlashtirishdagi asosiy qiyinchiliklar",
-    category: "Tadqiqot maqolasi",
-    field: "Akademik yozuv va lingvistika",
-    authors: ["O‘quvchi-tadqiqotchi #6 (Namuna)"],
-    mentor: "Ingliz tili yo‘nalishi ilmiy rahbari (Namuna)",
+    title: "Wave Interference & Kinematics Computational Simulator",
+    category: "Tech & AI Innovation",
+    field: "Physics & Computation",
+    authors: ["Student Researcher #4 (Sample)"],
+    mentor: "Physics & CS Joint Mentor (Sample)",
     summary:
-      "Yuqori sinf o‘quvchilarining ingliz tilidagi tahliliy insholarida tezis, dalil va xulosa bog‘liqligini o‘rganishga qaratilgan namunaviy ilmiy ish.",
+      "Real-time numerical simulation allowing students to modify wave frequencies, phase offsets, and damping to observe interference patterns.",
     methodology:
-      "Namuna insholarni mezonlar bo‘yicha tahlil qilish va strukturaviy xatolarni guruhlash.",
-    outcome:
-      "Akademik yozuv bo‘yicha tekshiruv ro‘yxati (checklist) va tahliliy ma'ruza (Namuna).",
-    presentationFormat: "Ingliz tili akademik kollokviumi (Namuna)",
+      "Numerical wave superposition modeling and interactive parameter visualization.",
+    outcome: "Interactive browser-based lab companion (Sample).",
+    presentationFormat: "Annual Science & Innovation Expo (Sample)",
+    stack: ["TypeScript", "Numerical Methods", "WebGL"],
+    isSample: true,
+  },
+  {
+    id: "res-5",
+    title: "Evaluating Argument Cohesion in High-School Scientific Writing",
+    category: "Presentation",
+    field: "Academic Linguistics",
+    authors: ["Student Researcher #5 (Sample)"],
+    mentor: "English Faculty Mentor (Sample)",
+    summary:
+      "Examines thesis-evidence alignment and structural clarity in secondary-level scientific essays and abstracts.",
+    methodology:
+      "Rubric-based evaluation of anonymized sample essays and structural error classification.",
+    outcome: "Academic writing review checklist and colloquium presentation (Sample).",
+    presentationFormat: "NOVA Academic Writing Colloquium (Sample)",
     isSample: true,
   },
 ];

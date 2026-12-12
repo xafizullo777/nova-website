@@ -1,243 +1,189 @@
 "use client";
 
-import React from "react";
 import {
-  Award,
-  BookOpen,
   Compass,
-  FlaskConical,
-  Layers,
-  ShieldCheck,
+  Telescope,
+  Award,
   Sparkles,
+  CheckCircle2,
   ArrowRight,
+  Shield,
 } from "lucide-react";
+import { PageHero } from "@/components/ui/PageHero";
 import { SectionHeader } from "@/components/ui/SectionHeader";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { FadeIn } from "@/components/ui/MotionPrimitives";
+import { FadeIn, StaggerGrid, StaggerItem } from "@/components/ui/MotionPrimitives";
 
-const PILLARS = [
+const FOUR_PILLARS = [
   {
-    code: "LEARN",
-    title: "Chuqur va tizimli bilim",
-    desc: "Yuzaki yodlash emas, balki fundamental tushunchalar va mantiqiy asoslarni puxta egallash.",
+    code: "01",
+    title: "LEARN",
+    description:
+      "Master deep conceptual foundations in Mathematics, Physics, English, and Programming through structured grade-tiered curricula.",
   },
   {
-    code: "INVESTIGATE",
-    title: "Ilmiy izlanish madaniyati",
-    desc: "Savol qo‘yish, tajriba o‘tkazish, dalillarni tekshirish va ilmiy xulosa chiqarish.",
+    code: "02",
+    title: "INVESTIGATE",
+    description:
+      "Cultivate scientific curiosity through hypothesis testing, analytical papers, and faculty-mentored research projects.",
   },
   {
-    code: "COMPETE",
-    title: "Halol akademik bellashuv",
-    desc: "Olimpiadalar orqali o‘z salohiyatini xolis sinash va xalqaro mezonlarga intilish.",
+    code: "03",
+    title: "COMPETE",
+    description:
+      "Challenge yourself in transparent, rigorous academic olympiads designed for Grades 5–6, 7–8, and 9–11.",
   },
   {
-    code: "CREATE",
-    title: "Amaliy yaratuvchanlik",
-    desc: "Bilimni dasturiy yechimlar, AI prototiplari va ilmiy loyihalarga aylantirish.",
+    code: "04",
+    title: "CREATE",
+    description:
+      "Translate knowledge into software, computational models, AI tools, and engineering innovations that solve real problems.",
   },
 ];
 
-const ROADMAP = [
-  {
-    phase: "1-bosqich (Hozirgi)",
-    title: "Frontend platforma va dizayn tizimi",
-    status: "Faol",
-    desc: "Barcha 12 ta akademik sahifa, yagona dizayn tizimi, responsive mobil interfeys va ochiq tuzilma.",
-  },
-  {
-    phase: "2-bosqich (Rejalashtirilgan)",
-    title: "Backend, ma'lumotlar bazasi va rasmiy e'lonlar",
-    status: "Keyingi qadam",
-    desc: "Haqiqiy olimpiada sanalari, ro‘yxatdan o‘tish tizimi, resurslar kutubxonasi va tasdiqlangan natijalar arxivi.",
-  },
-  {
-    phase: "3-bosqich (Istiqbol)",
-    title: "Maktablararo akademik tarmoq",
-    status: "Uzoq muddatli",
-    desc: "Qo‘shma olimpiadalar, yosh tadqiqotchilar jurnali va maktablararo mentorlik ekotizimi.",
-  },
+const CORE_VALUES = [
+  "Academic integrity and fair, transparent olympiad assessment",
+  "Open access to learning pathways regardless of starting level",
+  "Evidence-based scientific thinking and clear technical communication",
+  "Collaborative mentorship connecting younger students, senior peers, and teachers",
 ];
 
 export function AboutClient() {
   return (
-    <div className="py-12 sm:py-16">
-      <div className="nova-container space-y-16">
-        {/* Intro */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          <div className="lg:col-span-7 space-y-5">
-            <SectionHeader
-              eyebrow="Biz haqimizda"
-              title="NOVA — Science & Olympiad Society"
-              description="NOVA maktab o‘quvchilari uchun olimpiadalar, ilmiy tadqiqotlar, zamonaviy texnologiya va akademik rivojlanishni birlashtiruvchi mustaqil ta'lim va ilm-fan jamiyatidir."
-            />
-            <p className="text-sm sm:text-base leading-relaxed text-nova-navy/75 dark:text-nova-white/75">
-              Bizning maqsadimiz — maktab davridanoq kuchli ilmiy muhit,
-              akademik halollik va zamonaviy universitet darajasidagi fikrlash
-              madaniyatini shakllantirish. NOVA o‘quvchilarga nafaqat
-              musobaqalarda qatnashish, balki izlanish olib borish va o‘z
-              g‘oyalarini hayotga tatbiq etish uchun tizimli maydon yaratadi.
-            </p>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <Button href="/olympiads" variant="primary" size="md">
-                Olimpiadalarni ko‘rish
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-              <Button href="/team" variant="outline" size="md">
-                NOVA jamoasi
-              </Button>
-            </div>
-          </div>
+    <div>
+      <PageHero
+        eyebrow="Institutional Identity"
+        title="About NOVA"
+        description="NOVA Science & Olympiad Society is a school-wide academic institution dedicated to cultivating scientific curiosity, olympiad excellence, and student-led technological innovation."
+        badgeText="LEARN. INVESTIGATE. COMPETE. CREATE."
+        actions={
+          <>
+            <Button href="/leadership" variant="gold" size="md">
+              Meet Leadership
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+            <Button href="/departments" variant="secondary" size="md">
+              Explore Departments
+            </Button>
+          </>
+        }
+      />
 
-          <div className="lg:col-span-5">
-            <div className="rounded-2xl bg-nova-navy text-nova-white p-6 sm:p-8 space-y-5 shadow-academic">
-              <div className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-nova-gold">
-                <Sparkles className="h-4 w-4" />
-                <span>Shiorimiz</span>
+      {/* Mission & Vision */}
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <FadeIn>
+            <div className="h-full rounded-3xl border border-nova-navy/10 bg-white p-8 dark:border-white/10 dark:bg-nova-navy-light/50">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-nova-blue/15 text-nova-blue dark:text-nova-gold">
+                <Compass className="h-6 w-6" />
               </div>
-              <p className="font-serif text-2xl sm:text-3xl font-bold leading-snug text-white">
-                LEARN. INVESTIGATE. COMPETE. CREATE.
+              <h2 className="mt-5 font-serif text-2xl font-bold text-nova-navy dark:text-nova-white">
+                Our Mission
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-nova-navy/75 dark:text-nova-white/75 sm:text-base">
+                To build an ambitious, disciplined academic community where
+                school students develop deep mastery in Mathematics, Physics,
+                English, and Programming, compete with honor in olympiads, and
+                pursue meaningful scientific research.
               </p>
-              <p className="text-sm text-nova-white/75 leading-relaxed">
-                &ldquo;Bilim bilan yuksal. Izlanish bilan yarat.&rdquo; — NOVA
-                jamiyatining har bir dasturi, olimpiadasi va tadqiqot tashabbusi
-                ushbu g‘oyaga tayanadi.
-              </p>
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/10 text-xs">
-                <div className="rounded-xl bg-white/5 p-3">
-                  <div className="text-nova-gold font-semibold">4 asosiy fan</div>
-                  <div className="text-nova-white/70 mt-0.5">
-                    Matematika, Fizika, Ingliz tili, Dasturlash
-                  </div>
-                </div>
-                <div className="rounded-xl bg-white/5 p-3">
-                  <div className="text-nova-gold font-semibold">3 sinf toifasi</div>
-                  <div className="text-nova-white/70 mt-0.5">
-                    5–6, 7–8 va 9–11-sinflar
-                  </div>
-                </div>
-              </div>
             </div>
-          </div>
+          </FadeIn>
+
+          <FadeIn delay={0.08}>
+            <div className="h-full rounded-3xl border border-nova-gold/30 bg-gradient-to-br from-nova-navy via-nova-navy-light to-nova-navy-deep p-8 text-nova-white shadow-spatial-glow">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-nova-gold/20 text-nova-gold">
+                <Telescope className="h-6 w-6" />
+              </div>
+              <h2 className="mt-5 font-serif text-2xl font-bold text-nova-white">
+                Our Vision
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-nova-white/75 sm:text-base">
+                To operate with the intellectual rigor and futuristic clarity of
+                an international science institution—empowering students from
+                Grades 5 to 11 to investigate complex ideas and create
+                tomorrow&apos;s breakthroughs.
+              </p>
+            </div>
+          </FadeIn>
         </div>
+      </section>
 
-        {/* 4 Pillars */}
-        <FadeIn className="space-y-8">
-          <SectionHeader
-            eyebrow="Tamoyillar"
-            title="To‘rtta Asosiy Qadriyat"
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {PILLARS.map((p, idx) => (
-              <div key={p.code} className="nova-card p-6 space-y-3">
-                <div className="flex items-center justify-between">
-                  <Badge variant="gold">{p.code}</Badge>
-                  <span className="font-mono text-xs text-nova-navy/40 dark:text-white/40">
-                    0{idx + 1}
-                  </span>
-                </div>
-                <h3 className="font-serif text-xl font-bold text-nova-navy dark:text-nova-white">
-                  {p.title}
+      {/* Four Founding Principles */}
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <SectionHeader
+          eyebrow="Guiding Ethos"
+          title="LEARN. INVESTIGATE. COMPETE. CREATE."
+          description="Every NOVA department, olympiad, and research track is anchored in four sequential principles of intellectual growth."
+        />
+
+        <StaggerGrid className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {FOUR_PILLARS.map((pillar) => (
+            <StaggerItem key={pillar.code}>
+              <div className="flex h-full flex-col rounded-2xl border border-nova-navy/10 bg-white p-6 dark:border-white/10 dark:bg-nova-navy-light/45">
+                <span className="font-mono text-xs font-bold tracking-widest text-nova-gold">
+                  {pillar.code}
+                </span>
+                <h3 className="mt-3 font-serif text-xl font-bold text-nova-navy dark:text-nova-white">
+                  {pillar.title}
                 </h3>
-                <p className="text-sm text-nova-navy/70 dark:text-nova-white/70 leading-relaxed">
-                  {p.desc}
+                <p className="mt-2.5 text-sm leading-relaxed text-nova-navy/70 dark:text-nova-white/70">
+                  {pillar.description}
                 </p>
               </div>
-            ))}
-          </div>
-        </FadeIn>
-
-        {/* Academic Standards */}
-        <FadeIn className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[
-            {
-              icon: <ShieldCheck className="h-5 w-5" />,
-              title: "Akademik halollik",
-              text: "Barcha olimpiada va tadqiqot ishlari mustaqil fikr, aniq manba va xolis baholash tamoyillariga asoslanadi.",
-            },
-            {
-              icon: <FlaskConical className="h-5 w-5" />,
-              title: "Ilmiy yondashuv",
-              text: "Natijalar tasdiqlangan ma'lumotlar va tizimli tahlil asosida shakllantiriladi, sun'iy raqamlar qo‘llanilmaydi.",
-            },
-            {
-              icon: <BookOpen className="h-5 w-5" />,
-              title: "Ochiq rivojlanish muhiti",
-              text: "Har bir o‘quvchi o‘z sinf toifasiga mos akademik yo‘l xaritasi orqali bosqichma-bosqich o‘sish imkoniyatiga ega.",
-            },
-          ].map((item) => (
-            <div key={item.title} className="nova-card p-6 space-y-3">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-nova-blue/10 dark:bg-nova-gold/15 text-nova-blue dark:text-nova-gold">
-                {item.icon}
-              </div>
-              <h3 className="font-serif text-xl font-bold text-nova-navy dark:text-nova-white">
-                {item.title}
-              </h3>
-              <p className="text-sm text-nova-navy/70 dark:text-nova-white/70 leading-relaxed">
-                {item.text}
-              </p>
-            </div>
+            </StaggerItem>
           ))}
-        </FadeIn>
+        </StaggerGrid>
+      </section>
 
-        {/* Roadmap */}
-        <FadeIn className="space-y-8">
-          <SectionHeader
-            eyebrow="Rivojlanish bosqichlari"
-            title="Platforma Yo‘l Xaritasi"
-            description="NOVA bosqichma-bosqich kengaytiriladigan modulli arxitektura asosida qurilgan."
-          />
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {ROADMAP.map((step) => (
-              <div key={step.phase} className="nova-card p-6 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-nova-blue dark:text-nova-gold font-semibold">
-                    {step.phase}
-                  </span>
-                  <Badge variant={step.status === "Faol" ? "success" : "neutral"}>
-                    {step.status}
-                  </Badge>
+      {/* Standards & Values */}
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <FadeIn>
+          <div className="rounded-3xl border border-nova-navy/10 bg-white p-8 dark:border-white/10 dark:bg-nova-navy-light/50 sm:p-10">
+            <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
+              <div className="lg:col-span-5">
+                <div className="inline-flex items-center gap-2 rounded-full border border-nova-gold/30 bg-nova-gold/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-nova-gold">
+                  <Shield className="h-3.5 w-3.5" />
+                  Academic Standards
                 </div>
-                <h3 className="font-serif text-xl font-bold text-nova-navy dark:text-nova-white">
-                  {step.title}
-                </h3>
-                <p className="text-sm text-nova-navy/70 dark:text-nova-white/70 leading-relaxed">
-                  {step.desc}
+                <h2 className="mt-4 font-serif text-3xl font-bold text-nova-navy dark:text-nova-white">
+                  Built on Clarity &amp; Merit
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-nova-navy/75 dark:text-nova-white/75">
+                  NOVA distinguishes clearly between sample placeholders and
+                  verified institutional records—ensuring students, parents, and
+                  educators can trust every published schedule, rule, and
+                  result.
                 </p>
               </div>
-            ))}
+
+              <div className="lg:col-span-7">
+                <ul className="space-y-3.5">
+                  {CORE_VALUES.map((value) => (
+                    <li
+                      key={value}
+                      className="flex items-start gap-3 rounded-2xl border border-nova-navy/10 bg-nova-navy/[0.02] p-4 text-sm text-nova-navy/85 dark:border-white/10 dark:bg-white/[0.03] dark:text-nova-white/85"
+                    >
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-nova-gold" />
+                      <span>{value}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Button href="/membership" variant="gold" size="md">
+                    <Award className="h-4 w-4" />
+                    Join the Society
+                  </Button>
+                  <Button href="/contact" variant="secondary" size="md">
+                    <Sparkles className="h-4 w-4" />
+                    Contact Administration
+                  </Button>
+                </div>
+              </div>
+            </div>
           </div>
         </FadeIn>
-
-        {/* Bottom Navigation Callout */}
-        <div className="rounded-2xl border border-nova-navy/10 dark:border-white/10 bg-white dark:bg-nova-dark-surface p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="flex items-start gap-4">
-            <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-nova-navy text-nova-gold">
-              <Compass className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="font-serif text-xl font-bold text-nova-navy dark:text-nova-white">
-                Platforma bo‘limlarini o‘rganing
-              </h3>
-              <p className="mt-1 text-sm text-nova-navy/70 dark:text-nova-white/70">
-                Olimpiadalar, fan dasturlari, tadqiqotlar va texnologiya
-                yo‘nalishlari bilan yaqindan tanishing.
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2.5 shrink-0">
-            <Button href="/academics" variant="outline" size="sm">
-              <Layers className="h-4 w-4" />
-              Akademik ta&apos;lim
-            </Button>
-            <Button href="/events" variant="gold" size="sm">
-              <Award className="h-4 w-4" />
-              Tadbirlar
-            </Button>
-          </div>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }

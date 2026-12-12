@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import React from "react";
 import { SUBJECTS } from "@/data/subjects";
 import { SubjectPageView } from "@/components/subjects/SubjectPageView";
 
 export const metadata: Metadata = {
-  title: "Ingliz tili",
+  title: "English",
   description: SUBJECTS.english.shortDescription,
 };
 
