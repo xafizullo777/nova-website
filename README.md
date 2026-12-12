@@ -39,25 +39,34 @@ Maktab o‘quvchilari uchun olimpiadalar, ilmiy tadqiqotlar, zamonaviy texnologi
 ## Loyiha Arxitekturasi
 
 ```text
-src/
-├── app/                 # Next.js App Router sahifalari, layout, template, loading, not-found
-├── components/
-│   ├── ui/              # Qayta ishlatiladigan dizayn tizimi komponentlari
-│   ├── layout/          # Navbar, Footer, ThemeProvider, PageTransition
-│   ├── home/            # HeroSection va Bosh sahifa bo‘limlari
-│   ├── olympiads/       # Olimpiada kartasi, modal va filtrlangan ro‘yxat
-│   ├── subjects/        # Har bir fan uchun vizual grafika va umumiy sahifa moduli
-│   ├── research/        # Tadqiqotlar sahifasi moduli
-│   ├── technology/      # Texnologiya sahifasi moduli
-│   ├── academics/       # Akademik ta'lim sahifasi moduli
-│   ├── events/          # Tadbirlar va taqvim moduli
-│   ├── team/            # Jamoa tuzilmasi moduli
-│   └── about/           # Biz haqimizda moduli
-├── data/                # Backend ulangunga qadar "Namuna" sifatida belgilangan modulli ma'lumotlar
-└── types/               # Qat'iy TypeScript interfeyslari
+nova-platform/
+├── .eslintrc.json       # Next.js Core Web Vitals ESLint qoidalari
+├── .env.example         # Kelajakdagi backend uchun muhit o‘zgaruvchilari shabloni
+├── .gitignore           # GitHub uchun toza ignore ro‘yxati
+├── next.config.mjs      # Next.js 14 konfiguratsiyasi
+├── package.json         # Paketlar va npm skriptlari
+├── postcss.config.mjs   # PostCSS konfiguratsiyasi
+├── tailwind.config.ts   # NOVA dizayn tokenlari va Tailwind sozlamalari
+├── tsconfig.json        # Strict TypeScript sozlamalari (@/* alias)
+└── src/
+    ├── app/             # Next.js App Router sahifalari, icon.svg, layout, template, loading, not-found
+    ├── components/
+    │   ├── ui/          # Qayta ishlatiladigan dizayn tizimi komponentlari
+    │   ├── layout/      # Navbar, Footer, ThemeProvider, PageTransition
+    │   ├── home/        # HeroSection va Bosh sahifa bo‘limlari
+    │   ├── olympiads/   # Olimpiada kartasi, modal va filtrlangan ro‘yxat
+    │   ├── subjects/    # Har bir fan uchun vizual grafika va umumiy sahifa moduli
+    │   ├── research/    # Tadqiqotlar sahifasi moduli
+    │   ├── technology/  # Texnologiya sahifasi moduli
+    │   ├── academics/   # Akademik ta'lim sahifasi moduli
+    │   ├── events/      # Tadbirlar va taqvim moduli
+    │   ├── team/        # Jamoa tuzilmasi moduli
+    │   └── about/       # Biz haqimizda moduli
+    ├── data/            # Backend ulangunga qadar "Namuna" sifatida belgilangan modulli ma'lumotlar
+    └── types/           # Qat'iy TypeScript interfeyslari
 ```
 
-## Ishga Tushirish Yo‘riqnomasi
+## Lokal Ishga Tushirish
 
 Talablar: **Node.js 18.17+** va **npm 9+** (yoki `pnpm` / `yarn`).
 
@@ -74,14 +83,25 @@ npm run dev
 
 Brauzerda `http://localhost:3000` manzilini oching.
 
-### Production build tekshiruvi
+### Build va tekshiruv
 
 ```bash
 npm run typecheck
+npm run lint
 npm run build
 npm run start
 ```
 
-## Kelajakda Backend Integratsiyasi
+## GitHub'ga Yuklash Yo‘riqnomasi
 
-Barcha domen modellari `src/types/index.ts` faylida ajratilgan, namunaviy ma'lumotlar esa `src/data/*.ts` fayllarida saqlangan. Keyingi bosqichda ushbu modullarni REST API, GraphQL yoki Prisma/PostgreSQL (Supabase / Next.js Route Handlers) bilan almashtirish orqali UI komponentlarini o‘zgartirmasdan haqiqiy ma'lumotlarga ulash mumkin.
+```bash
+cd nova-platform
+git init
+git add .
+git commit -m "feat: initial NOVA Science & Olympiad Society frontend platform"
+git branch -M main
+git remote add origin https://github.com/<USERNAME>/<REPO_NAME>.git
+git push -u origin main
+```
+
+GitHub'ga yuklangach, loyihani to‘g‘ridan-to‘g‘ri **Vercel** platformasiga ulab, hech qanday qo‘shimcha sozlamasiz deploy qilishingiz mumkin.
