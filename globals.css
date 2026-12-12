@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --nova-navy: #101b32;
+    --nova-blue: #3156a3;
+    --nova-gold: #d6ad55;
+    --nova-white: #f5f6fa;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-nova-white text-nova-navy dark:bg-nova-navy-deep dark:text-nova-white transition-colors duration-300;
+  }
+
+  ::selection {
+    background-color: rgba(214, 173, 85, 0.3);
+    color: inherit;
+  }
+}
+
+@layer components {
+  .nova-container {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .nova-glass {
+    @apply bg-white/80 dark:bg-nova-dark-surface/80 backdrop-blur-md border border-nova-navy/10 dark:border-white/10;
+  }
+
+  .nova-card {
+    @apply rounded-2xl bg-white dark:bg-nova-dark-surface border border-nova-navy/10 dark:border-white/10 shadow-academic transition-all duration-300;
+  }
+
+  .nova-card-hover {
+    @apply hover:-translate-y-1 hover:border-nova-blue/40 dark:hover:border-nova-gold/45 hover:shadow-academic-lg;
+  }
+
+  .nova-focus-ring {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nova-gold focus-visible:ring-offset-2 focus-visible:ring-offset-nova-white dark:focus-visible:ring-offset-nova-navy-deep;
+  }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
