@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Award,
   Bell,
+  Calendar,
   Check,
   CheckCircle2,
   Database,
@@ -26,6 +27,7 @@ import {
   type AnnouncementItem,
   type CertificateItem,
   type LiveOlympiadItem,
+  type CalendarItem,
 } from "@/lib/auth/AuthProvider";
 import { downloadNovaCertificatePdf } from "@/lib/certificates/generateCertificatePdf";
 import { Badge } from "@/components/ui/Badge";
@@ -35,6 +37,7 @@ import type { SubjectSlug } from "@/types";
 type AdminTab =
   | "overview"
   | "olympiads"
+  | "calendar"
   | "memberships"
   | "certificates"
   | "announcements";
@@ -64,8 +67,11 @@ export function AdminDashboardClient() {
     deleteAnnouncement,
     issueCertificate,
     deleteCertificate,
+    calendarItems,
     createOlympiad,
     deleteOlympiad,
+    createCalendarItem,
+    deleteCalendarItem,
   } = useAuth();
 
   const [tab, setTab] = useState<AdminTab>("overview");
@@ -89,6 +95,18 @@ export function AdminDashboardClient() {
   const [olySubmitting, setOlySubmitting] = useState(false);
   const [olyError, setOlyError] = useState<string | null>(null);
   const [olySuccess, setOlySuccess] = useState<string | null>(null);
+
+  // Calendar creation state
+  const [calTitle, setCalTitle] = useState("");
+  const [calCategory, setCalCategory] =
+    useState<CalendarItem["category"]>("Imtihon");
+  const [calDate, setCalDate] = useState("");
+  const [calDeadline, setCalDeadline] = useState("");
+  const [calLink, setCalLink] = useState("");
+  const [calNote, setCalNote] = useState("");
+  const [calSubmitting, setCalSubmitting] = useState(false);
+  const [calError, setCalError] = useState<string | null>(null);
+  const [calSuccess, setCalSuccess] = useState<string | null>(null);
 
   // Certificate form state
   const [selectedUserId, setSelectedUserId] = useState("");
@@ -192,6 +210,36 @@ export function AdminDashboardClient() {
     setOlyDeadline("");
     setOlyDesc("");
     setOlySuccess("Yangi olimpiada muvaffaqiyatli qo'shildi!");
+  };
+
+  const handleCreateCalendar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCalError(null);
+    setCalSuccess(null);
+    if (!calTitle.trim() || !calDate) {
+      setCalError("Nomi va o'tkazilish sanasini kiriting.");
+      return;
+    }
+    setCalSubmitting(true);
+    const res = await createCalendarItem({
+      title: calTitle,
+      category: calCategory,
+      eventDate: calDate,
+      deadlineDate: calDeadline || undefined,
+      linkUrl: calLink || undefined,
+      note: calNote,
+    });
+    setCalSubmitting(false);
+    if (!res.ok) {
+      setCalError(res.error || "Kalendarga qo'shishda xatolik yuz berdi.");
+      return;
+    }
+    setCalTitle("");
+    setCalDate("");
+    setCalDeadline("");
+    setCalLink("");
+    setCalNote("");
+    setCalSuccess("Yangi sana kalendarga qo'shildi!");
   };
 
   const handleSelectStudent = (profileId: string) => {
@@ -300,6 +348,11 @@ export function AdminDashboardClient() {
               id: "olympiads" as const,
               label: `Olimpiadalar (${olympiads.length})`,
               icon: Trophy,
+            },
+            {
+              id: "calendar" as const,
+              label: `Kalendar (${calendarItems.length})`,
+              icon: Calendar,
             },
             {
               id: "memberships" as const,
@@ -598,6 +651,175 @@ export function AdminDashboardClient() {
                     <button
                       type="button"
                       onClick={() => deleteOlympiad(item.id)}
+                      aria-label="O'chirish"
+                      className="rounded-lg p-2 text-nova-navy/40 transition hover:bg-red-50 hover:text-red-600 dark:text-white/40"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* CALENDAR MANAGER */}
+        {tab === "calendar" && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <form
+              onSubmit={handleCreateCalendar}
+              className="space-y-4 rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32] lg:col-span-5"
+            >
+              <div>
+                <h2 className="font-display text-xl font-extrabold text-nova-navy dark:text-white">
+                  Kalendarga sana qo&apos;shish
+                </h2>
+                <p className="mt-1 text-xs text-nova-navy/60 dark:text-white/60">
+                  Milliy Sertifikat, SAT, IELTS yoki olimpiada sanalarini
+                  kiriting — tizim qancha kun qolganini avtomatik hisoblaydi.
+                </p>
+              </div>
+
+              {calError && (
+                <div className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-950/40 dark:text-red-200">
+                  {calError}
+                </div>
+              )}
+
+              {calSuccess && (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{calSuccess}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
+                  Imtihon yoki tanlov nomi
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={calTitle}
+                  onChange={(e) => setCalTitle(e.target.value)}
+                  placeholder="Masalan: SAT March 2027 yoki Milliy Sertifikat (Tarix)"
+                  className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3.5 py-2.5 text-sm text-nova-navy outline-none focus:border-nova-blue focus:bg-white dark:border-white/15 dark:bg-white/5 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
+                  Turi
+                </label>
+                <select
+                  value={calCategory}
+                  onChange={(e) =>
+                    setCalCategory(e.target.value as CalendarItem["category"])
+                  }
+                  className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3.5 py-2.5 text-sm text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+                >
+                  <option value="Imtihon">Imtihon (SAT / IELTS / Milliy)</option>
+                  <option value="Olimpiada">Olimpiada</option>
+                  <option value="Xalqaro tanlov">Xalqaro tanlov</option>
+                  <option value="NOVA tadbiri">NOVA tadbiri</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
+                    O&apos;tkazilish sanasi
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={calDate}
+                    onChange={(e) => setCalDate(e.target.value)}
+                    className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3 py-2.5 text-sm text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
+                    Ro&apos;yxat oxirgi kuni (ixtiyoriy)
+                  </label>
+                  <input
+                    type="date"
+                    value={calDeadline}
+                    onChange={(e) => setCalDeadline(e.target.value)}
+                    className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3 py-2.5 text-sm text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
+                  Rasmiy havola (ixtiyoriy)
+                </label>
+                <input
+                  type="url"
+                  value={calLink}
+                  onChange={(e) => setCalLink(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3.5 py-2.5 text-sm text-nova-navy outline-none focus:border-nova-blue focus:bg-white dark:border-white/15 dark:bg-white/5 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
+                  Qisqacha izoh
+                </label>
+                <textarea
+                  rows={3}
+                  value={calNote}
+                  onChange={(e) => setCalNote(e.target.value)}
+                  placeholder="Kimlar qatnasha oladi, nima kerak..."
+                  className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3.5 py-2.5 text-sm text-nova-navy outline-none focus:border-nova-blue focus:bg-white dark:border-white/15 dark:bg-white/5 dark:text-white"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={calSubmitting}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-nova-blue px-5 py-2.5 text-sm font-bold text-white transition hover:bg-nova-navy disabled:opacity-60 dark:bg-nova-gold dark:text-nova-navy"
+              >
+                <Calendar className="h-4 w-4" />
+                {calSubmitting ? "Qo'shilmoqda..." : "Kalendarga qo'shish"}
+              </button>
+            </form>
+
+            <div className="space-y-3 lg:col-span-7">
+              {calendarItems.length === 0 ? (
+                <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-8 text-center shadow-academic dark:border-white/10 dark:bg-[#101B32]">
+                  <Calendar className="mx-auto h-8 w-8 text-nova-gold" />
+                  <p className="mt-3 font-display text-lg font-bold text-nova-navy dark:text-white">
+                    Hozircha sanalar kiritilmagan
+                  </p>
+                </div>
+              ) : (
+                calendarItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-start justify-between gap-4 rounded-3xl border border-nova-navy/[0.08] bg-white p-5 shadow-academic dark:border-white/10 dark:bg-[#101B32]"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="gold">{item.category}</Badge>
+                        <span className="font-mono text-xs font-bold text-nova-blue dark:text-nova-gold">
+                          {item.eventDate}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 font-display text-lg font-bold text-nova-navy dark:text-white">
+                        {item.title}
+                      </h3>
+                      {item.note && (
+                        <p className="mt-1 text-xs text-nova-navy/70 dark:text-white/70">
+                          {item.note}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteCalendarItem(item.id)}
                       aria-label="O'chirish"
                       className="rounded-lg p-2 text-nova-navy/40 transition hover:bg-red-50 hover:text-red-600 dark:text-white/40"
                     >

@@ -15,12 +15,12 @@ export function Footer() {
               O&apos;RGAN. IZLAN. BELLASH. YARAT.
             </p>
             <p className="text-sm leading-relaxed text-nova-white/70">
-              5–11-sinf o&apos;quvchilari uchun maktab fan olimpiadalari, ilmiy
-              loyihalar va rasmiy sertifikatlar platformasi.
+              5–11-sinf o&apos;quvchilari uchun maktab fan olimpiadalari,
+              imtihonlar kalendari va rasmiy sertifikatlar platformasi.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-x-8 gap-y-3 text-sm font-medium text-nova-white/80">
+          <div className="flex flex-wrap gap-x-7 gap-y-3 text-sm font-medium text-nova-white/80">
             <Link href="/" className="hover:text-nova-gold transition-colors">
               Bosh sahifa
             </Link>
@@ -29,6 +29,12 @@ export function Footer() {
               className="hover:text-nova-gold transition-colors"
             >
               Olimpiadalar
+            </Link>
+            <Link
+              href="/events"
+              className="hover:text-nova-gold transition-colors"
+            >
+              Kalendar
             </Link>
             <Link
               href="/verify"

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Award,
+  Calendar,
   Home,
   Menu,
   Moon,
@@ -25,6 +26,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 const CORE_LINKS = [
   { label: "Bosh sahifa", href: "/", icon: Home },
   { label: "Olimpiadalar", href: "/olympiads", icon: Trophy },
+  { label: "Imtihonlar kalendari", href: "/events", icon: Calendar },
   { label: "Sertifikat tekshirish", href: "/verify", icon: Award },
   { label: "A'zo bo'lish", href: "/membership", icon: UserPlus },
   { label: "O'quvchi kabineti", href: "/dashboard", icon: LayoutDashboard },
@@ -52,7 +54,7 @@ export function Navbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-nova-navy/[0.07] bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#0B1324]/88">
+    <header className="sticky top-0 z-40 w-full border-b border-nova-navy/[0.07] bg-white/90 backdrop-blur-xl dark:border-white/10 dark:bg-[#0B1324]/90">
       <div className="nova-container flex h-16 items-center justify-between gap-3 sm:h-[72px]">
         <Link
           href="/"
@@ -64,7 +66,6 @@ export function Navbar() {
 
         {/* Minimalist Right Controls */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Effects Toggle */}
           <button
             type="button"
             onClick={toggleEffects}
@@ -82,7 +83,6 @@ export function Navbar() {
             <Sparkles className="h-4 w-4" />
           </button>
 
-          {/* Light / Dark Theme Toggle */}
           <button
             type="button"
             onClick={toggleTheme}
@@ -100,7 +100,6 @@ export function Navbar() {
             )}
           </button>
 
-          {/* Auth / Portal Pill */}
           {user ? (
             <Link
               href={user.role === "admin" ? "/admin" : "/dashboard"}
@@ -123,7 +122,6 @@ export function Navbar() {
             </Link>
           )}
 
-          {/* Menu Trigger */}
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
@@ -141,7 +139,7 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Clean 5-Section Slide-Down Menu */}
+      {/* Clean Slide-Down Menu */}
       <AnimatePresence>
         {menuOpen && (
           <motion.div

@@ -1,133 +1,259 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { Calendar, MapPin, Users, Sparkles } from "lucide-react";
-import type { EventCategory } from "@/types";
-import { SAMPLE_EVENTS } from "@/data/events";
-import { PageHero } from "@/components/ui/PageHero";
-import { SampleNotice } from "@/components/ui/SampleNotice";
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  BellPlus,
+  Calendar,
+  Clock,
+  ExternalLink,
+  Plus,
+} from "lucide-react";
+import { useAuth, type CalendarItem } from "@/lib/auth/AuthProvider";
 import { Badge } from "@/components/ui/Badge";
-import { EmptyState } from "@/components/ui/EmptyState";
 
-const EVENT_CATEGORIES: (EventCategory | "All")[] = [
-  "All",
-  "NOVA Event",
-  "Inter-School Collaboration",
-  "International Competition",
+const CATEGORIES: ("Barchasi" | CalendarItem["category"])[] = [
+  "Barchasi",
+  "Olimpiada",
+  "Imtihon",
+  "Xalqaro tanlov",
+  "NOVA tadbiri",
 ];
 
-export function EventsClient() {
-  const [selectedCategory, setSelectedCategory] = useState<
-    EventCategory | "All"
-  >("All");
+function getDaysRemaining(dateStr: string): number {
+  const today = new Date();
+  const todayMidnight = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
+  );
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (!y || !m || !d) return 0;
+  const target = new Date(y, m - 1, d);
+  return Math.round(
+    (target.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24)
+  );
+}
 
-  const filteredEvents = useMemo(() => {
-    if (selectedCategory === "All") return SAMPLE_EVENTS;
-    return SAMPLE_EVENTS.filter((event) => event.category === selectedCategory);
-  }, [selectedCategory]);
+function formatUzDate(dateStr: string): string {
+  const months = [
+    "yanvar",
+    "fevral",
+    "mart",
+    "aprel",
+    "may",
+    "iyun",
+    "iyul",
+    "avgust",
+    "sentabr",
+    "oktabr",
+    "noyabr",
+    "dekabr",
+  ];
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (!y || !m || !d) return dateStr;
+  return `${d}-${months[m - 1] || ""}, ${y}`;
+}
+
+function buildGoogleCalendarUrl(item: CalendarItem): string {
+  const compact = item.eventDate.replace(/-/g, "");
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `NOVA: ${item.title}`,
+    dates: `${compact}/${compact}`,
+    details: item.note || `${item.category} — NOVA Imtihon va Tanlovlar Kalendari`,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+export function EventsClient() {
+  const { user, calendarItems } = useAuth();
+  const [filter, setFilter] = useState<"Barchasi" | CalendarItem["category"]>(
+    "Barchasi"
+  );
+
+  const filtered = useMemo(() => {
+    if (filter === "Barchasi") return calendarItems;
+    return calendarItems.filter((c) => c.category === filter);
+  }, [calendarItems, filter]);
 
   return (
-    <div>
-      <PageHero
-        eyebrow="Academic Calendar"
-        title="Events & Symposia"
-        description="Upcoming NOVA lectures, seasonal olympiad orientations, inter-school science cups, and international competition briefings."
-        badgeText="Community & Outreach"
-      />
+    <section className="nova-airy-bg py-8 pb-24 sm:py-12">
+      <div className="nova-container space-y-6">
+        {/* Header */}
+        <div className="rounded-3xl bg-[#101B32] p-6 text-white shadow-academic-lg sm:p-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-nova-gold px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-nova-navy">
+                <Calendar className="h-3.5 w-3.5" />
+                Teskari sanoq kalendari
+              </span>
+              <h1 className="mt-2 font-display text-2xl font-extrabold text-white sm:text-3xl">
+                Imtihon va Tanlovlar Kalendari
+              </h1>
+              <p className="mt-1 text-xs text-white/75 sm:text-sm">
+                Milliy Sertifikat, SAT, IELTS, tuman/viloyat olimpiadalari va
+                xalqaro tanlovlar sanalarini bitta joyda kuzating.
+              </p>
+            </div>
 
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <SampleNotice message="Sample calendar entries illustrate the NOVA event format. Confirmed official dates and registration links will be published once finalized by the Events & Communications Division." />
-
-        {/* Category Filters */}
-        <div className="mt-8 flex flex-wrap gap-2">
-          {EVENT_CATEGORIES.map((category) => (
-            <button
-              key={category}
-              type="button"
-              onClick={() => setSelectedCategory(category)}
-              className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                selectedCategory === category
-                  ? "bg-nova-gold text-nova-navy"
-                  : "border border-nova-navy/15 bg-white text-nova-navy/75 hover:border-nova-gold/50 dark:border-white/15 dark:bg-nova-navy-light/50 dark:text-nova-white/75"
-              }`}
-            >
-              {category}
-            </button>
-          ))}
+            {user?.role === "admin" && (
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1.5 self-start rounded-full bg-nova-gold px-4 py-2 text-xs font-bold text-nova-navy transition hover:bg-nova-gold-soft"
+              >
+                <Plus className="h-4 w-4" />
+                Yangi sana qo&apos;shish
+              </Link>
+            )}
+          </div>
         </div>
 
-        {/* Event List */}
-        <div className="mt-8">
-          {filteredEvents.length === 0 ? (
-            <EmptyState
-              title="No events in this category"
-              description="Switch categories to explore other planned NOVA academic events."
-              actionLabel="View All Events"
-              onAction={() => setSelectedCategory("All")}
-            />
-          ) : (
-            <div className="grid gap-6 md:grid-cols-2">
-              {filteredEvents.map((event) => (
-                <article
-                  key={event.id}
-                  className="flex flex-col justify-between rounded-2xl border border-nova-navy/10 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-nova-gold/40 hover:shadow-lg dark:border-white/10 dark:bg-nova-navy-light/55"
+        {/* Category Filters */}
+        <div className="flex flex-wrap gap-2">
+          {CATEGORIES.map((cat) => {
+            const active = filter === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setFilter(cat)}
+                className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+                  active
+                    ? "bg-nova-blue text-white shadow-sm dark:bg-nova-gold dark:text-nova-navy"
+                    : "border border-nova-navy/10 bg-white text-nova-navy/75 hover:border-nova-blue/40 dark:border-white/12 dark:bg-[#101B32] dark:text-white/80"
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Calendar Cards */}
+        {filtered.length === 0 ? (
+          <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-10 text-center shadow-academic dark:border-white/10 dark:bg-[#101B32]">
+            <Calendar className="mx-auto h-10 w-10 text-nova-gold" />
+            <h2 className="mt-4 font-display text-xl font-extrabold text-nova-navy dark:text-white">
+              Hozircha sanalar kiritilmagan
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-nova-navy/65 dark:text-white/65">
+              Admin panel → <strong>Kalendar</strong> bo&apos;limidan imtihon va
+              olimpiada sanalari qo&apos;shilishi bilan bu yerda jonli teskari
+              sanoq bilan ko&apos;rinadi.
+            </p>
+            {user?.role === "admin" && (
+              <Link
+                href="/admin"
+                className="mt-5 inline-flex items-center gap-2 rounded-full bg-nova-blue px-5 py-2.5 text-xs font-bold text-white dark:bg-nova-gold dark:text-nova-navy"
+              >
+                <Plus className="h-4 w-4" />
+                Admin panelda sana qo&apos;shish
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {filtered.map((item) => {
+              const daysLeft = getDaysRemaining(item.eventDate);
+              const deadlineDays = item.deadlineDate
+                ? getDaysRemaining(item.deadlineDate)
+                : null;
+
+              const countdownLabel =
+                daysLeft < 0
+                  ? "O'tib ketgan"
+                  : daysLeft === 0
+                  ? "Bugun!"
+                  : daysLeft === 1
+                  ? "Ertaga!"
+                  : `${daysLeft} kun qoldi`;
+
+              const countdownTone =
+                daysLeft < 0
+                  ? "bg-nova-navy/8 text-nova-navy/55 dark:bg-white/10 dark:text-white/55"
+                  : daysLeft <= 7
+                  ? "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-500/30"
+                  : "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500/30";
+
+              return (
+                <div
+                  key={item.id}
+                  className="flex flex-col justify-between rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32]"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="gold">{event.category}</Badge>
-                        <Badge variant="blue">{event.monthTag}</Badge>
-                      </div>
-                      {event.isSample && (
-                        <span className="rounded-md border border-nova-navy/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-nova-navy/55 dark:border-white/15 dark:text-nova-white/55">
-                          Sample
+                      <Badge variant="gold">{item.category}</Badge>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-mono text-xs font-bold ${countdownTone}`}
+                      >
+                        <Clock className="h-3.5 w-3.5" />
+                        {countdownLabel}
+                      </span>
+                    </div>
+
+                    <h2 className="mt-3 font-display text-xl font-extrabold text-nova-navy dark:text-white">
+                      {item.title}
+                    </h2>
+
+                    {item.note && (
+                      <p className="mt-2 text-sm leading-relaxed text-nova-navy/70 dark:text-white/70">
+                        {item.note}
+                      </p>
+                    )}
+
+                    <div className="mt-4 space-y-1.5 text-xs text-nova-navy/75 dark:text-white/75">
+                      <p className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-nova-blue dark:text-nova-gold" />
+                        <span>
+                          <strong>O&apos;tkazilish sanasi:</strong>{" "}
+                          {formatUzDate(item.eventDate)}
                         </span>
+                      </p>
+                      {item.deadlineDate && (
+                        <p className="flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-amber-600 dark:text-amber-300" />
+                          <span>
+                            <strong>Ro&apos;yxat oxirgi kuni:</strong>{" "}
+                            {formatUzDate(item.deadlineDate)}
+                            {deadlineDays !== null && deadlineDays >= 0
+                              ? ` (${deadlineDays} kun qoldi)`
+                              : ""}
+                          </span>
+                        </p>
                       )}
                     </div>
-
-                    <h3 className="mt-4 font-serif text-xl font-bold text-nova-navy dark:text-nova-white">
-                      {event.title}
-                    </h3>
-
-                    <p className="mt-2.5 text-sm leading-relaxed text-nova-navy/75 dark:text-nova-white/75">
-                      {event.summary}
-                    </p>
                   </div>
 
-                  <div className="mt-6 space-y-2 border-t border-nova-navy/10 pt-4 text-xs text-nova-navy/70 dark:border-white/10 dark:text-nova-white/70">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="h-3.5 w-3.5 shrink-0 text-nova-gold" />
-                      <span>
-                        <strong>Schedule:</strong> {event.dateLabel}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-nova-gold" />
-                      <span>
-                        <strong>Venue:</strong> {event.location}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Users className="h-3.5 w-3.5 shrink-0 text-nova-gold" />
-                      <span>
-                        <strong>Eligibility:</strong> {event.eligibility}
-                      </span>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </div>
+                  <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-nova-navy/[0.07] pt-4 dark:border-white/10">
+                    {item.linkUrl && (
+                      <a
+                        href={item.linkUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-nova-blue px-4 py-2 text-xs font-bold text-white transition hover:bg-nova-navy dark:bg-nova-gold dark:text-nova-navy"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Rasmiy sayt / Ro&apos;yxat
+                      </a>
+                    )}
 
-        <div className="mt-10 flex items-center justify-center gap-2 text-xs text-nova-navy/60 dark:text-nova-white/60">
-          <Sparkles className="h-3.5 w-3.5 text-nova-gold" />
-          <span>
-            Interactive event RSVP and automated reminders activate with the
-            Student Dashboard phase.
-          </span>
-        </div>
-      </section>
-    </div>
+                    <a
+                      href={buildGoogleCalendarUrl(item)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 bg-[#F5F6FA] px-4 py-2 text-xs font-bold text-nova-navy transition hover:border-nova-blue dark:border-white/15 dark:bg-white/5 dark:text-white"
+                    >
+                      <BellPlus className="h-3.5 w-3.5 text-nova-gold" />
+                      Eslatma qo&apos;shish
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

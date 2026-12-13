@@ -85,6 +85,16 @@ export interface LiveOlympiadItem {
   createdAt: string;
 }
 
+export interface CalendarItem {
+  id: string;
+  title: string;
+  category: "Olimpiada" | "Imtihon" | "Xalqaro tanlov" | "NOVA tadbiri";
+  eventDate: string; // YYYY-MM-DD
+  deadlineDate?: string | null; // YYYY-MM-DD
+  linkUrl?: string | null;
+  note: string;
+}
+
 interface AuthResult {
   ok: boolean;
   error?: string;
@@ -100,6 +110,7 @@ interface AuthContextValue {
   announcements: AnnouncementItem[];
   certificates: CertificateItem[];
   olympiads: LiveOlympiadItem[];
+  calendarItems: CalendarItem[];
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (params: {
     fullName: string;
@@ -158,6 +169,15 @@ interface AuthContextValue {
     status: LiveOlympiadItem["status"];
   }) => Promise<AuthResult>;
   deleteOlympiad: (id: string) => Promise<void>;
+  createCalendarItem: (params: {
+    title: string;
+    category: CalendarItem["category"];
+    eventDate: string;
+    deadlineDate?: string;
+    linkUrl?: string;
+    note: string;
+  }) => Promise<AuthResult>;
+  deleteCalendarItem: (id: string) => Promise<void>;
 }
 
 const STORAGE_KEYS = {
@@ -167,6 +187,7 @@ const STORAGE_KEYS = {
   announcements: "nova_v4_demo_announcements",
   certs: "nova_v5_demo_certs",
   olympiads: "nova_v6_demo_olympiads",
+  calendar: "nova_v7_demo_calendar",
 };
 
 const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
@@ -227,6 +248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [certificates, setCertificates] = useState<CertificateItem[]>([]);
   const [olympiads, setOlympiads] = useState<LiveOlympiadItem[]>([]);
+  const [calendarItems, setCalendarItems] = useState<CalendarItem[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -235,18 +257,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const supabase = getSupabaseClient();
       if (supabase) {
         try {
-          // Load public olympiads & announcements for everyone (even guests)
-          const [{ data: publicOlympiads }, { data: publicAnns }] =
-            await Promise.all([
-              supabase
-                .from("olympiads")
-                .select("*")
-                .order("created_at", { ascending: false }),
-              supabase
-                .from("announcements")
-                .select("*")
-                .order("created_at", { ascending: false }),
-            ]);
+          // Load public olympiads, announcements & exam calendar for everyone (even guests)
+          const [
+            { data: publicOlympiads },
+            { data: publicAnns },
+            { data: publicCal },
+          ] = await Promise.all([
+            supabase
+              .from("olympiads")
+              .select("*")
+              .order("created_at", { ascending: false }),
+            supabase
+              .from("announcements")
+              .select("*")
+              .order("created_at", { ascending: false }),
+            supabase
+              .from("exam_calendar")
+              .select("*")
+              .order("event_date", { ascending: true }),
+          ]);
 
           if (active && publicOlympiads) {
             setOlympiads(
@@ -274,6 +303,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 category: n.category,
                 body: n.body,
                 createdAt: new Date(n.created_at).toLocaleDateString(),
+              }))
+            );
+          }
+
+          if (active && publicCal) {
+            setCalendarItems(
+              publicCal.map((c) => ({
+                id: c.id,
+                title: c.title,
+                category: (c.category as CalendarItem["category"]) || "Olimpiada",
+                eventDate: c.event_date,
+                deadlineDate: c.deadline_date || null,
+                linkUrl: c.link_url || null,
+                note: c.note || "",
               }))
             );
           }
@@ -441,12 +484,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           STORAGE_KEYS.olympiads,
           []
         );
+        const storedCalendar = safeReadJSON<CalendarItem[]>(
+          STORAGE_KEYS.calendar,
+          []
+        );
         setUser(storedUser);
         setRegistrations(storedRegs);
         setApplications(storedApps);
         setAnnouncements(storedAnns);
         setCertificates(storedCerts);
         setOlympiads(storedOlympiads);
+        setCalendarItems(storedCalendar);
         setProfiles([
           {
             id: "demo-student",
@@ -1085,6 +1133,87 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [olympiads]
   );
 
+  const createCalendarItem = useCallback(
+    async (params: {
+      title: string;
+      category: CalendarItem["category"];
+      eventDate: string;
+      deadlineDate?: string;
+      linkUrl?: string;
+      note: string;
+    }): Promise<AuthResult> => {
+      const supabase = getSupabaseClient();
+      const cleanLink = params.linkUrl?.trim() || null;
+      const cleanDeadline = params.deadlineDate?.trim() || null;
+
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("exam_calendar")
+          .insert({
+            title: params.title.trim(),
+            category: params.category,
+            event_date: params.eventDate,
+            deadline_date: cleanDeadline,
+            link_url: cleanLink,
+            note: params.note.trim(),
+          })
+          .select("*")
+          .single();
+
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+
+        const nextItem: CalendarItem = {
+          id: data.id,
+          title: data.title,
+          category: (data.category as CalendarItem["category"]) || "Olimpiada",
+          eventDate: data.event_date,
+          deadlineDate: data.deadline_date || null,
+          linkUrl: data.link_url || null,
+          note: data.note || "",
+        };
+        setCalendarItems((prev) =>
+          [...prev, nextItem].sort((a, b) =>
+            a.eventDate.localeCompare(b.eventDate)
+          )
+        );
+        return { ok: true };
+      }
+
+      const nextItem: CalendarItem = {
+        id: `cal-${Date.now()}`,
+        title: params.title.trim(),
+        category: params.category,
+        eventDate: params.eventDate,
+        deadlineDate: cleanDeadline,
+        linkUrl: cleanLink,
+        note: params.note.trim(),
+      };
+      const nextList = [...calendarItems, nextItem].sort((a, b) =>
+        a.eventDate.localeCompare(b.eventDate)
+      );
+      setCalendarItems(nextList);
+      safeWriteJSON(STORAGE_KEYS.calendar, nextList);
+      return { ok: true };
+    },
+    [calendarItems]
+  );
+
+  const deleteCalendarItem = useCallback(
+    async (id: string) => {
+      const nextList = calendarItems.filter((c) => c.id !== id);
+      setCalendarItems(nextList);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase.from("exam_calendar").delete().eq("id", id);
+      } else {
+        safeWriteJSON(STORAGE_KEYS.calendar, nextList);
+      }
+    },
+    [calendarItems]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -1097,6 +1226,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         announcements,
         certificates,
         olympiads,
+        calendarItems,
         signIn,
         signUp,
         signInDemo,
@@ -1113,6 +1243,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         verifyCertificate,
         createOlympiad,
         deleteOlympiad,
+        createCalendarItem,
+        deleteCalendarItem,
       }}
     >
       {children}

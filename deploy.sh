@@ -1,7 +1,7 @@
-unzip -o nova-platform-v6-uzbek-clean.zip -d .
-rm -f nova-platform-v6-uzbek-clean.zip
+unzip -o nova-platform-v7-calendar.zip -d .
+rm -f nova-platform-v7-calendar.zip
 git add -A
-git commit -m "feat: launch NOVA v6 clean Uzbek UI and live admin olympiads"
+git commit -m "feat: add NOVA v7 exam and competition countdown calendar"
 git push origin main
 
 
