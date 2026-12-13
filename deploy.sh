@@ -1,9 +1,10 @@
 #!/bin/bash
 set -e
-unzip -o nova-platform-v8-visuals.zip
-rm -f nova-platform-v8-visuals.zip
+rm -f src/app/icon.svg
+unzip -o nova-platform-v8.1-logo.zip
+rm -f nova-platform-v8.1-logo.zip
 git add .
-git commit -m "NOVA v8: yangi orqa fon rasmlari"
+git commit -m "NOVA v8.1: yangi sapfir-oltin logotip"
 git push
 
 
