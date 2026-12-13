@@ -176,12 +176,7 @@ export function Navbar() {
           <Link href="/events" className={linkClass(pathname === "/events")}>
             Events
           </Link>
-          <Link
-            href="/membership"
-            className={linkClass(pathname === "/membership")}
-          >
-            Membership
-          </Link>
+
           <Link href="/contact" className={linkClass(pathname === "/contact")}>
             Contact
           </Link>
@@ -191,7 +186,7 @@ export function Navbar() {
         <div className="flex items-center gap-2 shrink-0">
           <div className="hidden sm:block">
             <Button href="/membership" variant="gold" size="sm">
-              Join NOVA
+              Membership
             </Button>
           </div>
 

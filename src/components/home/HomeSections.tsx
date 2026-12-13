@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -27,11 +26,7 @@ import { FadeIn, StaggerGrid, StaggerItem } from "@/components/ui/MotionPrimitiv
 import { OlympiadCard } from "@/components/olympiads/OlympiadCard";
 import { OlympiadDetailModal } from "@/components/olympiads/OlympiadDetailModal";
 
-const PillarScene3D = dynamic(
-  () =>
-    import("@/components/three/PillarScene3D").then((mod) => mod.PillarScene3D),
-  { ssr: false }
-);
+import { SubjectArt } from "@/components/subjects/SubjectArt";
 
 export function HomeSections() {
   const [activeOlympiad, setActiveOlympiad] = useState<OlympiadItem | null>(null);
@@ -39,7 +34,7 @@ export function HomeSections() {
   return (
     <div className="divide-y divide-nova-navy/8 dark:divide-white/8">
       {/* 1. Four Academic Pillars with Live 3D Scientific Visualizations */}
-      <section id="pillars" className="scroll-mt-20 py-16 sm:py-24">
+      <section id="pillars" className="scroll-mt-20 py-12 sm:py-18">
         <div className="nova-container space-y-12">
           <SectionHeader
             eyebrow="Academic Pillars"
@@ -62,7 +57,7 @@ export function HomeSections() {
                 >
                   <div>
                     <div className="relative h-44 w-full bg-nova-navy-deep border-b border-white/10 overflow-hidden">
-                      <PillarScene3D slug={subject.slug} compact />
+                      <SubjectArt slug={subject.slug} compact />
                       <span className="pointer-events-none absolute top-3 left-3 rounded-full border border-white/15 bg-nova-navy/80 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-nova-gold backdrop-blur-sm">
                         {subject.shortTitle}
                       </span>
@@ -274,7 +269,7 @@ export function HomeSections() {
       </section>
 
       {/* 5. Leadership & Membership CTA */}
-      <section className="py-16 sm:py-24 nova-spatial-bg text-nova-white">
+      <section className="py-12 sm:py-18 nova-spatial-bg text-nova-white">
         <div className="nova-container">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-5 space-y-5">

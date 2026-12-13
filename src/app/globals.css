@@ -3,26 +3,23 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --nova-navy: #101b32;
-    --nova-blue: #3156a3;
-    --nova-gold: #d6ad55;
-    --nova-white: #f5f6fa;
-  }
-
   html {
     scroll-behavior: smooth;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
   }
 
   body {
-    @apply bg-nova-white text-nova-navy dark:bg-nova-navy-deep dark:text-nova-white transition-colors duration-300 overflow-x-hidden;
+    @apply bg-nova-white text-nova-navy antialiased selection:bg-nova-gold/30 selection:text-nova-navy dark:bg-[#0B1324] dark:text-nova-white dark:selection:bg-nova-gold/35 dark:selection:text-white;
+    overflow-x: hidden;
   }
 
-  ::selection {
-    background-color: rgba(214, 173, 85, 0.32);
-    color: inherit;
+  /* Ensure serif display numerals align cleanly on the baseline (no old-style dips) */
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-serif {
+    font-variant-numeric: lining-nums tabular-nums;
   }
 }
 
@@ -31,42 +28,81 @@
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
   }
 
+  .nova-card {
+    @apply rounded-2xl border border-nova-navy/10 bg-white/95 shadow-academic transition-all duration-300 dark:border-white/10 dark:bg-[#101B32]/85 dark:shadow-academic-lg;
+  }
+
   .nova-glass {
-    @apply bg-white/80 dark:bg-nova-dark-surface/75 backdrop-blur-xl border border-nova-navy/10 dark:border-white/10;
+    @apply bg-white/85 backdrop-blur-xl border border-nova-navy/10 dark:bg-[#0B1324]/85 dark:border-white/10;
   }
 
   .nova-glass-spatial {
-    @apply bg-nova-navy/65 backdrop-blur-xl border border-white/[0.12] shadow-academic-lg;
-  }
-
-  .nova-card {
-    @apply rounded-2xl bg-white dark:bg-nova-dark-surface/90 border border-nova-navy/10 dark:border-white/10 shadow-academic transition-all duration-300;
-  }
-
-  .nova-card-hover {
-    @apply hover:-translate-y-1 hover:border-nova-blue/45 dark:hover:border-nova-gold/45 hover:shadow-academic-lg;
+    @apply bg-[#101B32]/75 backdrop-blur-xl border border-white/[0.12] shadow-academic-lg;
   }
 
   .nova-spatial-bg {
-    background-color: #070e1d;
+    background-color: #0b1324;
     background-image:
-      radial-gradient(ellipse 65% 55% at 72% 32%, rgba(49, 86, 163, 0.34), transparent 65%),
-      radial-gradient(ellipse 45% 40% at 22% 78%, rgba(214, 173, 85, 0.14), transparent 60%),
-      radial-gradient(ellipse 35% 35% at 82% 80%, rgba(99, 102, 241, 0.12), transparent 65%);
+      radial-gradient(ellipse 68% 52% at 78% 18%, rgba(49, 86, 163, 0.24), transparent 64%),
+      radial-gradient(ellipse 52% 44% at 18% 82%, rgba(214, 173, 85, 0.08), transparent 60%),
+      linear-gradient(180deg, #0b1324 0%, #101b32 60%, #0b1324 100%);
   }
 
   .nova-focus-ring {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nova-gold focus-visible:ring-offset-2 focus-visible:ring-offset-nova-white dark:focus-visible:ring-offset-nova-navy-deep;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nova-gold focus-visible:ring-offset-2 focus-visible:ring-offset-nova-white dark:focus-visible:ring-offset-[#0B1324];
   }
 }
 
+/* Subtle institutional SVG diagram motion */
+@keyframes nova-dash-flow {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+@keyframes nova-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nova-pulse-node {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.nova-svg-flow {
+  animation: nova-dash-flow 7s linear infinite;
+}
+
+.nova-svg-orbit {
+  transform-origin: center;
+  animation: nova-orbit-spin 36s linear infinite;
+}
+
+.nova-svg-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nova-pulse-node 3.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  html {
+    scroll-behavior: auto;
+  }
+  .nova-svg-flow,
+  .nova-svg-orbit,
+  .nova-svg-pulse {
+    animation: none;
   }
 }

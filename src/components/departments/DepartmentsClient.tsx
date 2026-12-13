@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, Layers, BookOpen, Trophy, FlaskConical } from "lucide-react";
 import { SUBJECT_LIST } from "@/data/subjects";
@@ -10,16 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { FadeIn, StaggerGrid, StaggerItem } from "@/components/ui/MotionPrimitives";
 
-const PillarScene3D = dynamic(
-  () =>
-    import("@/components/three/PillarScene3D").then((m) => m.PillarScene3D),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="h-44 w-full animate-pulse rounded-xl bg-nova-navy-deep/80" />
-    ),
-  }
-);
+import { SubjectArt } from "@/components/subjects/SubjectArt";
 
 export function DepartmentsClient() {
   return (
@@ -54,8 +44,8 @@ export function DepartmentsClient() {
           {SUBJECT_LIST.map((subject) => (
             <StaggerItem key={subject.slug}>
               <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-nova-navy/10 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-nova-gold/40 hover:shadow-xl dark:border-white/10 dark:bg-nova-navy-light/55">
-                <div className="relative h-52 w-full overflow-hidden bg-nova-navy-deep">
-                  <PillarScene3D slug={subject.slug} compact />
+                <div className="relative h-44 w-full overflow-hidden bg-[#0B1324]">
+                  <SubjectArt slug={subject.slug} compact />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-nova-navy-deep/90 via-transparent to-transparent" />
                   <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between gap-2">
                     <Badge variant="gold">{subject.badgeText}</Badge>

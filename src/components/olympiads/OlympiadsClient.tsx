@@ -96,7 +96,7 @@ export function OlympiadsClient() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by olympiad title, subject, or topic..."
+                placeholder="Search olympiads, subjects, or topics..."
                 aria-label="Search olympiads"
                 className="w-full rounded-xl border border-nova-navy/15 bg-transparent py-2.5 pl-10 pr-4 text-sm text-nova-navy outline-none transition focus:border-nova-gold dark:border-white/15 dark:text-nova-white"
               />
@@ -156,7 +156,7 @@ export function OlympiadsClient() {
                     : "bg-nova-navy/[0.04] text-nova-navy/75 hover:bg-nova-navy/10 dark:bg-white/[0.05] dark:text-nova-white/75 dark:hover:bg-white/10"
                 }`}
               >
-                {subj.shortTitle}
+                {subj.name}
               </button>
             ))}
           </div>

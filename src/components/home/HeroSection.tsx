@@ -3,7 +3,7 @@
 import React from "react";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
-import { ArrowRight, ChevronDown, Sparkles, Users } from "lucide-react";
+import { ArrowRight, ChevronDown, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
 const NovaHero3D = dynamic(
@@ -11,8 +11,8 @@ const NovaHero3D = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full min-h-[300px] sm:min-h-[420px] lg:min-h-[500px] items-center justify-center">
-        <div className="h-44 w-44 rounded-full border border-nova-gold/30 bg-nova-blue/10 animate-pulse" />
+      <div className="flex h-[260px] sm:h-[400px] lg:h-[460px] items-center justify-center">
+        <div className="h-44 w-44 rounded-full border border-nova-gold/25 bg-nova-blue/10 animate-pulse" />
       </div>
     ),
   }
@@ -21,44 +21,41 @@ const NovaHero3D = dynamic(
 export function HeroSection() {
   return (
     <section className="relative overflow-hidden nova-spatial-bg text-nova-white border-b border-white/10">
-      {/* Fine Spatial Grid */}
+      {/* Subtle Architectural Coordinate Grid */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-nova-grid-dark bg-grid-28 opacity-40"
+        className="absolute inset-0 bg-nova-grid-dark bg-grid-28 opacity-25"
       />
 
-      <div className="nova-container relative pt-12 pb-16 sm:pt-16 sm:pb-24 lg:pt-20 lg:pb-28">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
-          {/* Left Typography & CTAs */}
-          <div className="lg:col-span-6 space-y-6 z-10">
+      <div className="nova-container relative pt-10 pb-12 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          {/* Left Typography & Institutional Identity */}
+          <div className="lg:col-span-6 space-y-5 z-10">
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45 }}
-              className="inline-flex items-center gap-2.5 rounded-full border border-nova-gold/35 bg-white/[0.04] px-4 py-1.5 backdrop-blur-md"
+              transition={{ duration: 0.4 }}
+              className="inline-flex items-center gap-2.5 border-l-2 border-nova-gold pl-3"
             >
-              <Sparkles className="h-3.5 w-3.5 text-nova-gold" />
-              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-nova-gold-soft">
+              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-nova-gold">
                 NOVA • Science &amp; Olympiad Society
               </span>
             </motion.div>
 
             <motion.h1
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.08 }}
-              className="font-serif text-4xl sm:text-6xl lg:text-[68px] font-bold leading-[1.04] tracking-tight text-white"
+              transition={{ duration: 0.5, delay: 0.06 }}
+              className="font-serif text-4xl sm:text-5xl lg:text-[64px] font-bold leading-[1.06] tracking-tight text-nova-white"
             >
               Explore{" "}
-              <span className="bg-gradient-to-r from-nova-gold via-nova-gold-soft to-nova-cyan bg-clip-text text-transparent">
-                Beyond Limits.
-              </span>
+              <span className="text-nova-gold">Beyond Limits.</span>
             </motion.h1>
 
             <motion.p
-              initial={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.52, delay: 0.16 }}
+              transition={{ duration: 0.5, delay: 0.12 }}
               className="max-w-xl text-base sm:text-lg leading-relaxed text-nova-white/80"
             >
               An ambitious community of students exploring science, mastering
@@ -68,17 +65,17 @@ export function HeroSection() {
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ duration: 0.5, delay: 0.22 }}
-              className="font-mono text-xs uppercase tracking-[0.26em] text-nova-gold/90"
+              transition={{ duration: 0.45, delay: 0.18 }}
+              className="font-mono text-[11px] uppercase tracking-[0.24em] text-nova-white/60"
             >
               LEARN. INVESTIGATE. COMPETE. CREATE.
             </motion.p>
 
             <motion.div
-              initial={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.26 }}
-              className="flex flex-wrap items-center gap-3.5 pt-2"
+              transition={{ duration: 0.45, delay: 0.22 }}
+              className="flex flex-wrap items-center gap-3 pt-1"
             >
               <Button href="#pillars" variant="gold" size="lg">
                 Explore NOVA
@@ -89,33 +86,30 @@ export function HeroSection() {
                 href="/membership"
                 variant="outline"
                 size="lg"
-                className="!border-white/25 !text-white hover:!bg-white/10"
+                className="!border-white/25 !text-nova-white hover:!bg-white/10"
               >
                 <Users className="h-4 w-4 text-nova-gold" />
                 Join the Society
               </Button>
             </motion.div>
 
-            {/* Quick Institutional Clarity Strip (10-second understanding) */}
+            {/* Clean Editorial Key Facts Bar */}
             <motion.div
-              initial={{ opacity: 0, y: 14 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.34 }}
-              className="grid grid-cols-3 gap-3 pt-4 max-w-lg"
+              transition={{ duration: 0.45, delay: 0.28 }}
+              className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 border-t border-white/10 pt-5 max-w-xl"
             >
               {[
-                { label: "4 Pillars", sub: "Math, Physics, English, CS" },
-                { label: "Grades 5–11", sub: "5–6 • 7–8 • 9–11 Tiers" },
+                { label: "4 Pillars", sub: "Math, Physics, English & CS" },
+                { label: "Grades 5–11", sub: "Three Progressive Tiers" },
                 { label: "Open Access", sub: "Olympiads & Research" },
               ].map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 backdrop-blur-sm"
-                >
-                  <div className="font-serif text-base font-bold text-nova-gold">
+                <div key={item.label}>
+                  <div className="font-serif text-lg font-bold text-nova-gold">
                     {item.label}
                   </div>
-                  <div className="text-[11px] text-nova-white/65 leading-snug mt-0.5">
+                  <div className="text-xs text-nova-white/65 mt-0.5">
                     {item.sub}
                   </div>
                 </div>
@@ -123,36 +117,28 @@ export function HeroSection() {
             </motion.div>
           </div>
 
-          {/* Right Interactive 3D Scientific Centerpiece */}
+          {/* Right: Single Architectural 3D Centerpiece */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.94 }}
+            initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.7, delay: 0.14 }}
+            transition={{ duration: 0.65, delay: 0.12 }}
             className="lg:col-span-6 relative"
           >
-            <div className="relative mx-auto w-full max-w-[560px]">
+            <div className="mx-auto w-full max-w-[540px]">
               <NovaHero3D />
-              <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-white/12 bg-nova-navy-deep/75 px-3.5 py-1 text-[11px] font-mono uppercase tracking-[0.18em] text-nova-white/65 backdrop-blur-md">
-                NOVA Orbital Core • Interactive 3D
-              </div>
             </div>
           </motion.div>
         </div>
 
-        {/* Scroll Indicator */}
-        <div className="mt-10 flex justify-center">
+        {/* Restrained Scroll Indicator */}
+        <div className="mt-6 sm:mt-8 flex justify-center">
           <a
             href="#pillars"
             aria-label="Scroll to academic pillars"
-            className="group inline-flex flex-col items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.22em] text-nova-white/55 hover:text-nova-gold transition-colors"
+            className="group inline-flex flex-col items-center gap-1 text-[10px] font-mono uppercase tracking-[0.24em] text-nova-white/50 hover:text-nova-gold transition-colors"
           >
             <span>Discover</span>
-            <motion.span
-              animate={{ y: [0, 5, 0] }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-            >
-              <ChevronDown className="h-4 w-4 text-nova-gold" />
-            </motion.span>
+            <ChevronDown className="h-4 w-4 text-nova-gold transition-transform group-hover:translate-y-0.5" />
           </a>
         </div>
       </div>

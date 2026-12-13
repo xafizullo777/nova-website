@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -22,11 +21,7 @@ import { FadeIn, StaggerGrid, StaggerItem } from "@/components/ui/MotionPrimitiv
 import { OlympiadCard } from "@/components/olympiads/OlympiadCard";
 import { OlympiadDetailModal } from "@/components/olympiads/OlympiadDetailModal";
 
-const PillarScene3D = dynamic(
-  () =>
-    import("@/components/three/PillarScene3D").then((mod) => mod.PillarScene3D),
-  { ssr: false }
-);
+import { SubjectArt } from "@/components/subjects/SubjectArt";
 
 export function SubjectPageView({ subject }: { subject: SubjectDetail }) {
   const [activeOlympiad, setActiveOlympiad] = useState<OlympiadItem | null>(null);
@@ -45,7 +40,7 @@ export function SubjectPageView({ subject }: { subject: SubjectDetail }) {
         />
         <div className="absolute inset-0 bg-nova-grid-dark bg-grid-28 opacity-40" />
 
-        <div className="nova-container relative py-14 sm:py-20">
+        <div className="nova-container relative py-10 sm:py-14">
           <Link
             href="/departments"
             className="inline-flex items-center gap-2 text-xs font-medium text-nova-gold-soft hover:text-nova-gold transition-colors mb-6"
@@ -85,7 +80,7 @@ export function SubjectPageView({ subject }: { subject: SubjectDetail }) {
             <div className="lg:col-span-5">
               <div className="rounded-2xl border border-white/15 bg-nova-navy-deep/70 backdrop-blur-xl p-5 shadow-academic-lg">
                 <div className="h-64 sm:h-72 w-full">
-                  <PillarScene3D slug={subject.slug} />
+                  <SubjectArt slug={subject.slug} />
                 </div>
                 <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3 text-xs text-nova-white/70">
                   <span className="font-mono uppercase tracking-wider text-nova-gold">
