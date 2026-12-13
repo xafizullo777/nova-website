@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   Award,
   Bell,
-  Calendar,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -23,7 +22,6 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { downloadNovaCertificatePdf } from "@/lib/certificates/generateCertificatePdf";
 import { SubjectSticker } from "@/components/ui/SubjectSticker";
 import { Badge } from "@/components/ui/Badge";
-import { SAMPLE_EVENTS } from "@/data/events";
 import type { SubjectSlug } from "@/types";
 
 type DashTab =
@@ -84,35 +82,41 @@ export function StudentDashboardClient() {
 
   if (!user) {
     return (
-      <section className="nova-airy-bg py-16">
+      <section className="nova-airy-bg py-16 pb-24">
         <div className="nova-container max-w-2xl text-center">
           <div className="rounded-3xl border border-nova-navy/10 bg-white p-8 shadow-academic-lg dark:border-white/12 dark:bg-[#101B32] sm:p-10">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-nova-blue/10 text-nova-blue dark:bg-nova-gold/15 dark:text-nova-gold">
               <User className="h-7 w-7" />
             </div>
             <h1 className="mt-5 font-display text-3xl font-extrabold text-nova-navy dark:text-white">
-              Student Dashboard
+              O&apos;quvchi kabineti
             </h1>
             <p className="mt-2 text-sm text-nova-navy/70 dark:text-white/70">
-              Sign in to view your registered olympiads, membership status,
-              announcements, and verified certificates.
+              Yozilgan olimpiadalaringiz, e&apos;lonlar va rasmiy PDF
+              sertifikatlaringizni ko&apos;rish uchun tizimga kiring.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
                 href="/login"
                 className="inline-flex items-center gap-2 rounded-full bg-nova-blue px-6 py-3 text-sm font-bold text-white transition hover:bg-nova-navy dark:bg-nova-gold dark:text-nova-navy"
               >
-                Sign In
+                Kirish
                 <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/signup"
+                className="inline-flex items-center gap-2 rounded-full border border-nova-navy/15 bg-[#F5F6FA] px-5 py-3 text-sm font-bold text-nova-navy dark:border-white/15 dark:bg-white/10 dark:text-white"
+              >
+                Ro&apos;yxatdan o&apos;tish
               </Link>
               {!isLiveBackend && (
                 <button
                   type="button"
                   onClick={() => signInDemo("student")}
-                  className="inline-flex items-center gap-2 rounded-full border border-nova-navy/15 bg-[#F5F6FA] px-5 py-3 text-sm font-bold text-nova-navy transition hover:border-nova-blue dark:border-white/15 dark:bg-white/10 dark:text-white"
+                  className="inline-flex items-center gap-2 rounded-full border border-nova-gold/40 bg-nova-gold/10 px-5 py-3 text-sm font-bold text-nova-navy dark:text-nova-gold"
                 >
-                  <Sparkles className="h-4 w-4 text-nova-gold" />
-                  Launch Student Preview
+                  <Sparkles className="h-4 w-4" />
+                  Sinov rejimi
                 </button>
               )}
             </div>
@@ -128,12 +132,12 @@ export function StudentDashboardClient() {
 
   const membershipLabel =
     user.membershipStatus === "approved"
-      ? "Approved Member"
+      ? "Tasdiqlangan a'zo"
       : user.membershipStatus === "pending"
-      ? "Pending Review"
+      ? "Ko'rib chiqilmoqda"
       : user.membershipStatus === "rejected"
-      ? "Reapply Next Cycle"
-      : "Open Student Account";
+      ? "Qayta ariza berish"
+      : "Oddiy akkaunt";
 
   const membershipVariant =
     user.membershipStatus === "approved"
@@ -143,9 +147,9 @@ export function StudentDashboardClient() {
       : "blue";
 
   return (
-    <section className="nova-airy-bg py-8 pb-20 sm:py-12">
+    <section className="nova-airy-bg py-8 pb-24 sm:py-12">
       <div className="nova-container space-y-6">
-        {/* Top Navy-and-Gold Welcome Hero Banner */}
+        {/* Welcome Banner */}
         <div className="relative overflow-hidden rounded-3xl bg-[#101B32] p-6 text-white shadow-academic-lg sm:p-8">
           <div
             aria-hidden="true"
@@ -160,16 +164,15 @@ export function StudentDashboardClient() {
                     {user.role === "admin"
                       ? "Admin"
                       : user.role === "member"
-                      ? "NOVA Member"
-                      : "Student"}
+                      ? "NOVA A'zosi"
+                      : "O'quvchi"}
                   </span>
                   <span className="font-mono text-xs text-white/70">
-                    Grade {user.grade} •{" "}
-                    {isLiveBackend ? "Live Account" : "Interactive Preview"}
+                    {user.grade}-sinf
                   </span>
                 </div>
                 <h1 className="mt-1.5 font-display text-2xl font-extrabold text-white sm:text-3xl">
-                  Welcome back, {user.fullName}!
+                  Xush kelibsiz, {user.fullName}!
                 </h1>
               </div>
             </div>
@@ -181,7 +184,7 @@ export function StudentDashboardClient() {
                   className="inline-flex items-center gap-1.5 rounded-full bg-nova-gold px-4 py-2 text-xs font-bold text-nova-navy transition hover:bg-nova-gold-soft"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  Admin Console
+                  Admin panel
                 </Link>
               )}
               <button
@@ -193,32 +196,32 @@ export function StudentDashboardClient() {
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                Sign Out
+                Chiqish
               </button>
             </div>
           </div>
         </div>
 
-        {/* Navigation Pill Tabs */}
+        {/* Pill Tabs */}
         <div className="flex flex-wrap gap-2">
           {[
-            { id: "overview" as const, label: "Overview", icon: Sparkles },
+            { id: "overview" as const, label: "Asosiy", icon: Sparkles },
             {
               id: "olympiads" as const,
-              label: `My Olympiads (${registrations.length})`,
+              label: `Olimpiadalarim (${registrations.length})`,
               icon: Trophy,
             },
             {
               id: "certificates" as const,
-              label: `Certificates (${myCertificates.length})`,
+              label: `Sertifikatlarim (${myCertificates.length})`,
               icon: Award,
             },
             {
               id: "announcements" as const,
-              label: `Announcements (${announcements.length})`,
+              label: `E'lonlar (${announcements.length})`,
               icon: Bell,
             },
-            { id: "profile" as const, label: "Profile & Settings", icon: Settings },
+            { id: "profile" as const, label: "Profil", icon: Settings },
           ].map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -242,15 +245,14 @@ export function StudentDashboardClient() {
           })}
         </div>
 
-        {/* OVERVIEW TAB */}
+        {/* OVERVIEW */}
         {tab === "overview" && (
           <div className="space-y-6">
-            {/* 3 Bento KPI Cards */}
             <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
               <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32]">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-nova-navy/55 dark:text-white/55">
-                    Membership Status
+                  <span className="text-xs font-semibold text-nova-navy/60 dark:text-white/60">
+                    A&apos;zolik holati
                   </span>
                   <ShieldCheck className="h-5 w-5 text-nova-gold" />
                 </div>
@@ -262,16 +264,16 @@ export function StudentDashboardClient() {
                   className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-nova-blue hover:underline dark:text-nova-gold"
                 >
                   {user.membershipStatus === "not_applied"
-                    ? "Apply for Official Membership"
-                    : "View Membership Details"}
+                    ? "A'zolikka ariza berish"
+                    : "Batafsil"}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
 
               <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32]">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-nova-navy/55 dark:text-white/55">
-                    Registered Olympiads
+                  <span className="text-xs font-semibold text-nova-navy/60 dark:text-white/60">
+                    Yozilgan olimpiadalar
                   </span>
                   <Trophy className="h-5 w-5 text-nova-blue dark:text-nova-gold" />
                 </div>
@@ -282,15 +284,15 @@ export function StudentDashboardClient() {
                   href="/olympiads"
                   className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-nova-blue hover:underline dark:text-nova-gold"
                 >
-                  Browse &amp; Register
+                  Olimpiadalarni ko&apos;rish
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
 
               <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32]">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-nova-navy/55 dark:text-white/55">
-                    Verified Certificates
+                  <span className="text-xs font-semibold text-nova-navy/60 dark:text-white/60">
+                    Sertifikatlarim
                   </span>
                   <Award className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                 </div>
@@ -302,131 +304,90 @@ export function StudentDashboardClient() {
                   onClick={() => setTab("certificates")}
                   className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-nova-blue hover:underline dark:text-nova-gold"
                 >
-                  {myCertificates.length > 0
-                    ? "View & Download PDFs"
-                    : "Open Certificates"}
+                  PDF yuklab olish
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
 
-            {/* Two-Column Activity Bento */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32] lg:col-span-7">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-display text-xl font-extrabold text-nova-navy dark:text-white">
-                    My Olympiad Registrations
-                  </h2>
-                  <Link
-                    href="/olympiads"
-                    className="text-xs font-bold text-nova-blue hover:underline dark:text-nova-gold"
-                  >
-                    + Register New
-                  </Link>
-                </div>
-
-                {registrations.length === 0 ? (
-                  <div className="mt-5 rounded-2xl border border-dashed border-nova-navy/15 bg-[#F5F6FA] p-6 text-center dark:border-white/15 dark:bg-white/[0.03]">
-                    <p className="text-sm font-semibold text-nova-navy dark:text-white">
-                      No olympiads registered yet
-                    </p>
-                    <p className="mt-1 text-xs text-nova-navy/60 dark:text-white/60">
-                      Open any olympiad on the Olympiads page and click
-                      &ldquo;Register for Olympiad&rdquo; to track it here.
-                    </p>
-                    <Link
-                      href="/olympiads"
-                      className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-nova-blue px-4 py-2 text-xs font-bold text-white dark:bg-nova-gold dark:text-nova-navy"
-                    >
-                      Explore Olympiads
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="mt-4 space-y-3">
-                    {registrations.map((reg) => (
-                      <div
-                        key={reg.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-nova-navy/[0.07] bg-[#F5F6FA] p-4 dark:border-white/10 dark:bg-white/[0.04]"
-                      >
-                        <div className="flex items-center gap-3">
-                          <SubjectSticker subject={reg.subjectSlug} size="sm" />
-                          <div>
-                            <p className="text-sm font-bold text-nova-navy dark:text-white">
-                              {reg.olympiadTitle}
-                            </p>
-                            <p className="text-xs text-nova-navy/60 dark:text-white/60">
-                              Grades {reg.gradeCategory} • Registered{" "}
-                              {reg.registeredAt}
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => unregisterOlympiad(reg.olympiadId)}
-                          aria-label="Cancel registration"
-                          className="rounded-lg p-2 text-nova-navy/45 transition hover:bg-red-50 hover:text-red-600 dark:text-white/45 dark:hover:bg-red-950/40 dark:hover:text-red-300"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+            <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32]">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-xl font-extrabold text-nova-navy dark:text-white">
+                  Yozilgan olimpiadalarim
+                </h2>
+                <Link
+                  href="/olympiads"
+                  className="text-xs font-bold text-nova-blue hover:underline dark:text-nova-gold"
+                >
+                  + Yangisiga yozilish
+                </Link>
               </div>
 
-              <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32] lg:col-span-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-display text-xl font-extrabold text-nova-navy dark:text-white">
-                    Upcoming Schedule
-                  </h2>
+              {registrations.length === 0 ? (
+                <div className="mt-5 rounded-2xl border border-dashed border-nova-navy/15 bg-[#F5F6FA] p-6 text-center dark:border-white/15 dark:bg-white/[0.03]">
+                  <p className="text-sm font-semibold text-nova-navy dark:text-white">
+                    Hali olimpiadaga yozilmagansiz
+                  </p>
                   <Link
-                    href="/events"
-                    className="text-xs font-bold text-nova-blue hover:underline dark:text-nova-gold"
+                    href="/olympiads"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-nova-blue px-4 py-2 text-xs font-bold text-white dark:bg-nova-gold dark:text-nova-navy"
                   >
-                    Calendar
+                    Olimpiadalarga o&apos;tish
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
+              ) : (
                 <div className="mt-4 space-y-3">
-                  {SAMPLE_EVENTS.slice(0, 3).map((evt) => (
+                  {registrations.map((reg) => (
                     <div
-                      key={evt.id}
-                      className="rounded-2xl border border-nova-navy/[0.07] bg-[#F5F6FA] p-3.5 dark:border-white/10 dark:bg-white/[0.04]"
+                      key={reg.id}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-nova-navy/[0.07] bg-[#F5F6FA] p-4 dark:border-white/10 dark:bg-white/[0.04]"
                     >
-                      <p className="text-sm font-bold text-nova-navy dark:text-white">
-                        {evt.title}
-                      </p>
-                      <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-nova-navy/60 dark:text-white/60">
-                        <Calendar className="h-3.5 w-3.5 text-nova-gold" />
-                        {evt.dateLabel}
-                      </p>
+                      <div className="flex items-center gap-3">
+                        <SubjectSticker subject={reg.subjectSlug} size="sm" />
+                        <div>
+                          <p className="text-sm font-bold text-nova-navy dark:text-white">
+                            {reg.olympiadTitle}
+                          </p>
+                          <p className="text-xs text-nova-navy/60 dark:text-white/60">
+                            {reg.gradeCategory}-sinf • {reg.registeredAt}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => unregisterOlympiad(reg.olympiadId)}
+                        aria-label="Bekor qilish"
+                        className="rounded-lg p-2 text-nova-navy/45 transition hover:bg-red-50 hover:text-red-600 dark:text-white/45"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
                   ))}
                 </div>
-              </div>
+              )}
             </div>
           </div>
         )}
 
-        {/* OLYMPIADS TAB */}
+        {/* OLYMPIADS */}
         {tab === "olympiads" && (
           <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32] sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-display text-2xl font-extrabold text-nova-navy dark:text-white">
-                Registered Olympiads
+                Yozilgan olimpiadalarim
               </h2>
               <Link
                 href="/olympiads"
                 className="inline-flex items-center gap-1.5 rounded-full bg-nova-blue px-4 py-2 text-xs font-bold text-white dark:bg-nova-gold dark:text-nova-navy"
               >
-                Browse All Olympiads
+                Barcha olimpiadalar
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
             {registrations.length === 0 ? (
               <p className="mt-6 text-sm text-nova-navy/65 dark:text-white/65">
-                You have not registered for any olympiads yet. Visit the
-                Olympiads catalog to select your grade tier.
+                Hali hech qaysi olimpiadaga yozilmagansiz.
               </p>
             ) : (
               <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -442,16 +403,16 @@ export function StudentDashboardClient() {
                           {reg.olympiadTitle}
                         </p>
                         <p className="text-xs text-nova-navy/60 dark:text-white/60">
-                          Grades {reg.gradeCategory} • {reg.registeredAt}
+                          {reg.gradeCategory}-sinf • {reg.registeredAt}
                         </p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => unregisterOlympiad(reg.olympiadId)}
-                      className="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-500/30 dark:text-red-300 dark:hover:bg-red-950/40"
+                      className="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-500/30 dark:text-red-300"
                     >
-                      Remove
+                      Chiqish
                     </button>
                   </div>
                 ))}
@@ -460,25 +421,25 @@ export function StudentDashboardClient() {
           </div>
         )}
 
-        {/* CERTIFICATES TAB */}
+        {/* CERTIFICATES */}
         {tab === "certificates" && (
           <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32] sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl font-extrabold text-nova-navy dark:text-white">
-                  My Verified Certificates
+                  Sertifikatlarim
                 </h2>
                 <p className="mt-1 text-xs text-nova-navy/60 dark:text-white/60">
-                  Download official NOVA PDF certificates or share your unique
-                  verification link.
+                  Rasmiy NOVA PDF sertifikatlaringizni yuklab oling yoki
+                  tekshiruv havolasini ulashing.
                 </p>
               </div>
               <Link
                 href="/verify"
-                className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 bg-[#F5F6FA] px-4 py-2 text-xs font-bold text-nova-navy transition hover:border-nova-blue dark:border-white/15 dark:bg-white/10 dark:text-white"
+                className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 bg-[#F5F6FA] px-4 py-2 text-xs font-bold text-nova-navy dark:border-white/15 dark:bg-white/10 dark:text-white"
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-nova-gold" />
-                Public Verification Portal
+                Tekshiruv sahifasi
               </Link>
             </div>
 
@@ -486,12 +447,11 @@ export function StudentDashboardClient() {
               <div className="mt-6 rounded-2xl border border-dashed border-nova-navy/15 bg-[#F5F6FA] p-8 text-center dark:border-white/15 dark:bg-white/[0.03]">
                 <Award className="mx-auto h-9 w-9 text-nova-gold" />
                 <p className="mt-3 text-sm font-bold text-nova-navy dark:text-white">
-                  No certificates issued yet
+                  Hozircha sertifikatlaringiz yo&apos;q
                 </p>
                 <p className="mt-1 text-xs text-nova-navy/60 dark:text-white/60">
-                  Once NOVA Executive Council verifies your olympiad results or
-                  research contribution, your downloadable PDF certificates will
-                  appear here.
+                  Admin tomonidan sertifikat berilishi bilan shu yerda PDF
+                  shaklida ko&apos;rinadi.
                 </p>
               </div>
             ) : (
@@ -512,21 +472,21 @@ export function StudentDashboardClient() {
                         {cert.title}
                       </h3>
                       <p className="mt-1 text-xs text-nova-navy/70 dark:text-white/70">
-                        Awarded to <strong>{cert.recipientName}</strong>
+                        Egasi: <strong>{cert.recipientName}</strong>
                       </p>
                       <p className="mt-2 font-mono text-xs font-semibold text-nova-blue dark:text-nova-gold">
-                        ID: {cert.verificationCode}
+                        Kod: {cert.verificationCode}
                       </p>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center gap-2 pt-3 border-t border-nova-navy/[0.07] dark:border-white/10">
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-nova-navy/[0.07] pt-3 dark:border-white/10">
                       <button
                         type="button"
                         onClick={() => downloadNovaCertificatePdf(cert)}
                         className="inline-flex items-center gap-1.5 rounded-full bg-nova-blue px-3.5 py-2 text-xs font-bold text-white transition hover:bg-nova-navy dark:bg-nova-gold dark:text-nova-navy"
                       >
                         <Download className="h-3.5 w-3.5" />
-                        Download Official PDF
+                        NOVA PDF yuklab olish
                       </button>
 
                       {cert.fileUrl && (
@@ -534,10 +494,10 @@ export function StudentDashboardClient() {
                           href={cert.fileUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
-                          Open Uploaded PDF
+                          Yuklangan PDF
                         </a>
                       )}
 
@@ -545,10 +505,10 @@ export function StudentDashboardClient() {
                         href={`/verify?code=${encodeURIComponent(
                           cert.verificationCode
                         )}`}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 bg-white px-3.5 py-2 text-xs font-bold text-nova-navy transition hover:border-nova-blue dark:border-white/15 dark:bg-white/5 dark:text-white"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 bg-white px-3.5 py-2 text-xs font-bold text-nova-navy dark:border-white/15 dark:bg-white/5 dark:text-white"
                       >
                         <ShieldCheck className="h-3.5 w-3.5 text-nova-gold" />
-                        Verify Online
+                        Tekshirish
                       </Link>
                     </div>
                   </div>
@@ -558,51 +518,60 @@ export function StudentDashboardClient() {
           </div>
         )}
 
-        {/* ANNOUNCEMENTS TAB */}
+        {/* ANNOUNCEMENTS */}
         {tab === "announcements" && (
           <div className="space-y-4">
-            {announcements.map((item) => (
-              <article
-                key={item.id}
-                className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32]"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge variant="gold">{item.category}</Badge>
-                  <span className="font-mono text-xs text-nova-navy/55 dark:text-white/55">
-                    {item.createdAt}
-                  </span>
-                </div>
-                <h3 className="mt-3 font-display text-xl font-bold text-nova-navy dark:text-white">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-nova-navy/75 dark:text-white/75">
-                  {item.body}
+            {announcements.length === 0 ? (
+              <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-8 text-center shadow-academic dark:border-white/10 dark:bg-[#101B32]">
+                <Bell className="mx-auto h-8 w-8 text-nova-gold" />
+                <p className="mt-3 text-sm font-bold text-nova-navy dark:text-white">
+                  Hozircha e&apos;lonlar yo&apos;q
                 </p>
-              </article>
-            ))}
+              </div>
+            ) : (
+              announcements.map((item) => (
+                <article
+                  key={item.id}
+                  className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge variant="gold">{item.category}</Badge>
+                    <span className="font-mono text-xs text-nova-navy/55 dark:text-white/55">
+                      {item.createdAt}
+                    </span>
+                  </div>
+                  <h3 className="mt-3 font-display text-xl font-bold text-nova-navy dark:text-white">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-nova-navy/75 dark:text-white/75">
+                    {item.body}
+                  </p>
+                </article>
+              ))
+            )}
           </div>
         )}
 
-        {/* PROFILE TAB */}
+        {/* PROFILE */}
         {tab === "profile" && (
           <form
             onSubmit={handleSaveProfile}
             className="max-w-2xl space-y-5 rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32] sm:p-8"
           >
             <h2 className="font-display text-2xl font-extrabold text-nova-navy dark:text-white">
-              Student Profile Settings
+              Profil sozlamalari
             </h2>
 
             {profileSaved && (
               <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300">
                 <CheckCircle2 className="h-4 w-4" />
-                Profile updated successfully.
+                Ma&apos;lumotlar saqlandi.
               </div>
             )}
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-nova-navy dark:text-white">
-                Full Name
+                Ism va familiya
               </label>
               <input
                 type="text"
@@ -616,7 +585,7 @@ export function StudentDashboardClient() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-nova-navy dark:text-white">
-                  Grade Level
+                  Sinf
                 </label>
                 <select
                   value={editGrade}
@@ -625,14 +594,14 @@ export function StudentDashboardClient() {
                 >
                   {["5", "6", "7", "8", "9", "10", "11"].map((g) => (
                     <option key={g} value={g}>
-                      Grade {g}
+                      {g}-sinf
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-nova-navy dark:text-white">
-                  Primary Academic Pillar
+                  Asosiy fan
                 </label>
                 <select
                   value={editSubject}
@@ -641,10 +610,10 @@ export function StudentDashboardClient() {
                   }
                   className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-4 py-2.5 text-sm text-nova-navy outline-none focus:border-nova-blue dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
                 >
-                  <option value="mathematics">Mathematics</option>
-                  <option value="physics">Physics</option>
-                  <option value="english">English</option>
-                  <option value="programming">Programming</option>
+                  <option value="mathematics">Matematika</option>
+                  <option value="physics">Fizika</option>
+                  <option value="english">Ingliz tili</option>
+                  <option value="programming">Dasturlash</option>
                 </select>
               </div>
             </div>
@@ -653,7 +622,7 @@ export function StudentDashboardClient() {
               type="submit"
               className="inline-flex items-center gap-2 rounded-full bg-nova-blue px-6 py-2.5 text-sm font-bold text-white transition hover:bg-nova-navy dark:bg-nova-gold dark:text-nova-navy"
             >
-              Save Changes
+              Saqlash
             </button>
           </form>
         )}

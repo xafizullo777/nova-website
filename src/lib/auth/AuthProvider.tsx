@@ -72,6 +72,19 @@ export interface CertificateItem {
   fileUrl?: string | null;
 }
 
+export interface LiveOlympiadItem {
+  id: string;
+  title: string;
+  subjectSlug: SubjectSlug;
+  gradeCategory: string;
+  scheduleLabel: string;
+  deadlineLabel: string;
+  formatLabel: string;
+  description: string;
+  status: "Ochiq" | "Tayyorlanmoqda" | "Yakunlangan";
+  createdAt: string;
+}
+
 interface AuthResult {
   ok: boolean;
   error?: string;
@@ -86,6 +99,7 @@ interface AuthContextValue {
   applications: MembershipApplication[];
   announcements: AnnouncementItem[];
   certificates: CertificateItem[];
+  olympiads: LiveOlympiadItem[];
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (params: {
     fullName: string;
@@ -133,6 +147,17 @@ interface AuthContextValue {
   }) => Promise<AuthResult>;
   deleteCertificate: (id: string) => Promise<void>;
   verifyCertificate: (code: string) => Promise<CertificateItem | null>;
+  createOlympiad: (params: {
+    title: string;
+    subjectSlug: SubjectSlug;
+    gradeCategory: string;
+    scheduleLabel: string;
+    deadlineLabel: string;
+    formatLabel: string;
+    description: string;
+    status: LiveOlympiadItem["status"];
+  }) => Promise<AuthResult>;
+  deleteOlympiad: (id: string) => Promise<void>;
 }
 
 const STORAGE_KEYS = {
@@ -141,6 +166,7 @@ const STORAGE_KEYS = {
   apps: "nova_v4_demo_apps",
   announcements: "nova_v4_demo_announcements",
   certs: "nova_v5_demo_certs",
+  olympiads: "nova_v6_demo_olympiads",
 };
 
 const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
@@ -198,10 +224,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
   const [registrations, setRegistrations] = useState<OlympiadRegistration[]>([]);
   const [applications, setApplications] = useState<MembershipApplication[]>([]);
-  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(
-    DEFAULT_ANNOUNCEMENTS
-  );
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [certificates, setCertificates] = useState<CertificateItem[]>([]);
+  const [olympiads, setOlympiads] = useState<LiveOlympiadItem[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -210,6 +235,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const supabase = getSupabaseClient();
       if (supabase) {
         try {
+          // Load public olympiads & announcements for everyone (even guests)
+          const [{ data: publicOlympiads }, { data: publicAnns }] =
+            await Promise.all([
+              supabase
+                .from("olympiads")
+                .select("*")
+                .order("created_at", { ascending: false }),
+              supabase
+                .from("announcements")
+                .select("*")
+                .order("created_at", { ascending: false }),
+            ]);
+
+          if (active && publicOlympiads) {
+            setOlympiads(
+              publicOlympiads.map((o) => ({
+                id: o.id,
+                title: o.title,
+                subjectSlug: (o.subject_slug as SubjectSlug) || "mathematics",
+                gradeCategory: o.grade_category || "5–11",
+                scheduleLabel: o.schedule_label || "",
+                deadlineLabel: o.deadline_label || "",
+                formatLabel: o.format_label || "",
+                description: o.description || "",
+                status:
+                  (o.status as LiveOlympiadItem["status"]) || "Ochiq",
+                createdAt: new Date(o.created_at).toLocaleDateString(),
+              }))
+            );
+          }
+
+          if (active && publicAnns) {
+            setAnnouncements(
+              publicAnns.map((n) => ({
+                id: n.id,
+                title: n.title,
+                category: n.category,
+                body: n.body,
+                createdAt: new Date(n.created_at).toLocaleDateString(),
+              }))
+            );
+          }
+
           const { data: sessionData } = await supabase.auth.getSession();
           const authUser = sessionData.session?.user;
           if (authUser && active) {
@@ -369,11 +437,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           STORAGE_KEYS.certs,
           []
         );
+        const storedOlympiads = safeReadJSON<LiveOlympiadItem[]>(
+          STORAGE_KEYS.olympiads,
+          []
+        );
         setUser(storedUser);
         setRegistrations(storedRegs);
         setApplications(storedApps);
         setAnnouncements(storedAnns);
         setCertificates(storedCerts);
+        setOlympiads(storedOlympiads);
         setProfiles([
           {
             id: "demo-student",
@@ -930,6 +1003,88 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [certificates]
   );
 
+  const createOlympiad = useCallback(
+    async (params: {
+      title: string;
+      subjectSlug: SubjectSlug;
+      gradeCategory: string;
+      scheduleLabel: string;
+      deadlineLabel: string;
+      formatLabel: string;
+      description: string;
+      status: LiveOlympiadItem["status"];
+    }): Promise<AuthResult> => {
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("olympiads")
+          .insert({
+            title: params.title.trim(),
+            subject_slug: params.subjectSlug,
+            grade_category: params.gradeCategory.trim(),
+            schedule_label: params.scheduleLabel.trim(),
+            deadline_label: params.deadlineLabel.trim(),
+            format_label: params.formatLabel.trim(),
+            description: params.description.trim(),
+            status: params.status,
+          })
+          .select("*")
+          .single();
+
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+
+        const nextItem: LiveOlympiadItem = {
+          id: data.id,
+          title: data.title,
+          subjectSlug: (data.subject_slug as SubjectSlug) || "mathematics",
+          gradeCategory: data.grade_category,
+          scheduleLabel: data.schedule_label,
+          deadlineLabel: data.deadline_label,
+          formatLabel: data.format_label,
+          description: data.description,
+          status: (data.status as LiveOlympiadItem["status"]) || "Ochiq",
+          createdAt: new Date(data.created_at).toLocaleDateString(),
+        };
+        setOlympiads((prev) => [nextItem, ...prev]);
+        return { ok: true };
+      }
+
+      const nextItem: LiveOlympiadItem = {
+        id: `oly-${Date.now()}`,
+        title: params.title.trim(),
+        subjectSlug: params.subjectSlug,
+        gradeCategory: params.gradeCategory.trim(),
+        scheduleLabel: params.scheduleLabel.trim(),
+        deadlineLabel: params.deadlineLabel.trim(),
+        formatLabel: params.formatLabel.trim(),
+        description: params.description.trim(),
+        status: params.status,
+        createdAt: new Date().toLocaleDateString(),
+      };
+      const nextList = [nextItem, ...olympiads];
+      setOlympiads(nextList);
+      safeWriteJSON(STORAGE_KEYS.olympiads, nextList);
+      return { ok: true };
+    },
+    [olympiads]
+  );
+
+  const deleteOlympiad = useCallback(
+    async (id: string) => {
+      const nextList = olympiads.filter((o) => o.id !== id);
+      setOlympiads(nextList);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase.from("olympiads").delete().eq("id", id);
+      } else {
+        safeWriteJSON(STORAGE_KEYS.olympiads, nextList);
+      }
+    },
+    [olympiads]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -941,6 +1096,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         applications,
         announcements,
         certificates,
+        olympiads,
         signIn,
         signUp,
         signInDemo,
@@ -955,6 +1111,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         issueCertificate,
         deleteCertificate,
         verifyCertificate,
+        createOlympiad,
+        deleteOlympiad,
       }}
     >
       {children}
