@@ -12,10 +12,14 @@ import {
   X,
   ArrowRight,
   ArrowUpRight,
+  LogIn,
+  LayoutDashboard,
+  ShieldCheck,
 } from "lucide-react";
 import { NovaLogo } from "@/components/ui/NovaLogo";
 import { SubjectSticker } from "@/components/ui/SubjectSticker";
 import { useTheme } from "./ThemeProvider";
+import { useAuth } from "@/lib/auth/AuthProvider";
 import { PRIMARY_NAV, SUBJECT_LINKS } from "@/data/navigation";
 import type { SubjectSlug } from "@/types";
 
@@ -28,7 +32,9 @@ function getSlugFromHref(href: string): SubjectSlug {
 
 export function Navbar() {
   const pathname = usePathname();
-  const { theme, toggleTheme, effectsEnabled, toggleEffects, mounted } = useTheme();
+  const { theme, toggleTheme, effectsEnabled, toggleEffects, mounted } =
+    useTheme();
+  const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -46,7 +52,7 @@ export function Navbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-nova-navy/[0.07] bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#0B1324]/82">
+    <header className="sticky top-0 z-40 w-full border-b border-nova-navy/[0.07] bg-white/82 backdrop-blur-xl dark:border-white/10 dark:bg-[#0B1324]/85">
       <div className="nova-container flex h-16 items-center justify-between gap-3 sm:h-[72px]">
         <Link
           href="/"
@@ -56,7 +62,7 @@ export function Navbar() {
           <NovaLogo showSubtitle size="sm" />
         </Link>
 
-        {/* Minimalist Right Controls — clean airy header */}
+        {/* Minimalist Right Controls */}
         <div className="flex items-center gap-2 shrink-0">
           {/* Motion / Visual Effects Toggle */}
           <button
@@ -100,14 +106,37 @@ export function Navbar() {
             )}
           </button>
 
-          {/* Primary Academic Blue Pill CTA */}
-          <Link
-            href="/membership"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-nova-blue px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-nova-navy dark:bg-nova-gold dark:text-nova-navy dark:hover:bg-nova-gold-soft nova-focus-ring"
-          >
-            <span>Join NOVA</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          {/* Auth / Portal Pill */}
+          {user ? (
+            <Link
+              href={user.role === "admin" ? "/admin" : "/dashboard"}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-nova-blue px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-nova-navy dark:bg-nova-gold dark:text-nova-navy dark:hover:bg-nova-gold-soft nova-focus-ring"
+            >
+              {user.role === "admin" ? (
+                <ShieldCheck className="h-3.5 w-3.5" />
+              ) : (
+                <LayoutDashboard className="h-3.5 w-3.5" />
+              )}
+              <span>{user.role === "admin" ? "Admin" : "Dashboard"}</span>
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 bg-white/85 px-3.5 py-2 text-xs font-semibold text-nova-navy transition hover:border-nova-blue/40 hover:text-nova-blue dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:border-nova-gold/50 nova-focus-ring"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Sign In</span>
+              </Link>
+              <Link
+                href="/membership"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-nova-blue px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-nova-navy dark:bg-nova-gold dark:text-nova-navy dark:hover:bg-nova-gold-soft nova-focus-ring"
+              >
+                <span>Join NOVA</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </>
+          )}
 
           {/* Full Directory Menu Trigger */}
           <button
@@ -127,7 +156,7 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Slide-down Full Navigation Drawer (all 13 routes + glossy stickers) */}
+      {/* Slide-down Full Navigation Drawer */}
       <AnimatePresence>
         {menuOpen && (
           <motion.div
@@ -138,6 +167,33 @@ export function Navbar() {
             className="overflow-hidden border-t border-nova-navy/10 bg-white/95 backdrop-blur-xl dark:border-white/10 dark:bg-[#0B1324]/95"
           >
             <div className="nova-container max-h-[82vh] space-y-6 overflow-y-auto py-6">
+              {/* Portal Quick Access */}
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-nova-blue px-4 py-2 text-xs font-bold text-white dark:bg-nova-gold dark:text-nova-navy"
+                >
+                  <LayoutDashboard className="h-3.5 w-3.5" />
+                  Student Dashboard
+                </Link>
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 bg-[#F5F6FA] px-4 py-2 text-xs font-bold text-nova-navy dark:border-white/15 dark:bg-white/10 dark:text-white"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-nova-gold" />
+                  Admin Console
+                </Link>
+                {!user && (
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 px-4 py-2 text-xs font-bold text-nova-navy dark:border-white/15 dark:text-white"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    Sign In / Create Account
+                  </Link>
+                )}
+              </div>
+
               <div>
                 <p className="mb-3 px-1 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-nova-blue dark:text-nova-gold">
                   Explore NOVA

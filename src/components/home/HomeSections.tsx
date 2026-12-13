@@ -5,10 +5,11 @@ import Link from "next/link";
 import {
   ArrowRight,
   Calendar,
+  GraduationCap,
   Sparkles,
   Users,
 } from "lucide-react";
-import type { OlympiadItem, SubjectSlug } from "@/types";
+import type { GradeCategory, OlympiadItem, SubjectSlug } from "@/types";
 import { SUBJECT_LIST } from "@/data/subjects";
 import { SAMPLE_OLYMPIADS } from "@/data/olympiads";
 import { SAMPLE_RESEARCH } from "@/data/research";
@@ -61,14 +62,21 @@ const BENTO_STYLES: Record<
   },
 };
 
+const GRADE_TIERS: { value: GradeCategory; label: string; tag: string }[] = [
+  { value: "5–6", label: "Grades 5–6", tag: "Foundation" },
+  { value: "7–8", label: "Grades 7–8", tag: "Intermediate" },
+  { value: "9–11", label: "Grades 9–11", tag: "Advanced Olympiad" },
+];
+
 export function HomeSections() {
   const [activeOlympiad, setActiveOlympiad] = useState<OlympiadItem | null>(
     null
   );
+  const [selectedTier, setSelectedTier] = useState<GradeCategory>("9–11");
 
   return (
     <div className="space-y-4">
-      {/* 1. Pastel Bento-Grid: Four Academic Pillars + Olympiad Journey */}
+      {/* 1. Pastel Bento-Grid: Four Academic Pillars + Interactive Grade Track Finder */}
       <section id="pillars" className="scroll-mt-20 py-14 sm:py-18">
         <div className="nova-container space-y-10">
           <SectionHeader
@@ -122,6 +130,74 @@ export function HomeSections() {
               );
             })}
           </StaggerGrid>
+
+          {/* Interactive Grade-Tier Curriculum Previewer */}
+          <FadeIn className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32]/90 sm:p-8">
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-nova-blue dark:text-nova-gold">
+                  <GraduationCap className="h-4 w-4" />
+                  Interactive Track Finder
+                </span>
+                <h3 className="mt-1 font-display text-2xl font-extrabold text-nova-navy dark:text-white">
+                  Choose Your Grade to Preview Your NOVA Curriculum
+                </h3>
+              </div>
+
+              <div className="inline-flex flex-wrap gap-1.5 rounded-full border border-nova-navy/10 bg-[#F5F6FA] p-1 dark:border-white/12 dark:bg-white/5">
+                {GRADE_TIERS.map((tier) => {
+                  const active = selectedTier === tier.value;
+                  return (
+                    <button
+                      key={tier.value}
+                      type="button"
+                      onClick={() => setSelectedTier(tier.value)}
+                      className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                        active
+                          ? "bg-nova-blue text-white shadow-sm dark:bg-nova-gold dark:text-nova-navy"
+                          : "text-nova-navy/70 hover:text-nova-navy dark:text-white/70 dark:hover:text-white"
+                      }`}
+                    >
+                      {tier.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {SUBJECT_LIST.map((subject) => {
+                const track =
+                  subject.tracks.find((t) => t.grade === selectedTier) ||
+                  subject.tracks[0];
+                return (
+                  <Link
+                    key={subject.slug}
+                    href={`/subjects/${subject.slug}#tracks`}
+                    className="group rounded-2xl border border-nova-navy/[0.07] bg-[#F5F6FA] p-4 transition hover:border-nova-blue/35 hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-nova-gold/40"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <SubjectSticker subject={subject.slug} size="sm" />
+                      <div>
+                        <p className="text-xs font-extrabold text-nova-navy dark:text-white">
+                          {subject.name}
+                        </p>
+                        <p className="font-mono text-[10px] text-nova-blue dark:text-nova-gold">
+                          Grades {track.grade}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="mt-3 text-xs font-bold text-nova-navy dark:text-white">
+                      {track.title}
+                    </p>
+                    <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-nova-navy/65 dark:text-white/65">
+                      {track.topics.slice(0, 3).join(" • ")}
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          </FadeIn>
 
           {/* Horizontal 3-Step Olympiad Journey Bento Strip (01 -> 02 -> 03) */}
           <FadeIn className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32]/90 sm:p-8">
@@ -320,10 +396,10 @@ export function HomeSections() {
                 </p>
                 <div className="flex flex-wrap gap-3 pt-1">
                   <Link
-                    href="/membership"
+                    href="/dashboard"
                     className="inline-flex items-center gap-2 rounded-full bg-nova-gold px-5 py-3 text-sm font-bold text-nova-navy shadow-gold-glow transition-all hover:bg-nova-gold-soft"
                   >
-                    <span>Apply for Membership</span>
+                    <span>Open Student Portal</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <Link
