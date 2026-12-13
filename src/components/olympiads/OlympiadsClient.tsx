@@ -159,12 +159,18 @@ export function OlympiadsClient() {
                     isShortAnswerQuestion(q)
                   ).length;
                   const requiresReg = Boolean(exam.linkedOlympiadId);
-                  const canAccess =
+                  const passesReg =
                     !requiresReg ||
                     user?.role === "admin" ||
                     (exam.linkedOlympiadId
                       ? registeredIds.has(exam.linkedOlympiadId)
                       : false);
+                  const passesWhitelist =
+                    !exam.requireWhitelist ||
+                    user?.role === "admin" ||
+                    Boolean(myAttempt) ||
+                    (user ? exam.allowedUserIds.includes(user.id) : false);
+                  const canAccess = passesReg && passesWhitelist;
                   return (
                     <div
                       key={exam.id}
@@ -190,12 +196,17 @@ export function OlympiadsClient() {
                             ? "Qattiq Anti-Cheat (1 marta chiqsa yakunlanadi)"
                             : `Anti-Cheat (${exam.maxTabSwitches} marta)`}
                         </p>
-                        {requiresReg && (
+                        {exam.requireWhitelist ? (
+                          <p className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-950/40 dark:text-nova-gold">
+                            <Lock className="h-3 w-3" />
+                            Xona yo&apos;qlamasi / Finalchilar ({exam.allowedUserIds.length})
+                          </p>
+                        ) : requiresReg ? (
                           <p className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-950/40 dark:text-nova-gold">
                             <Lock className="h-3 w-3" />
                             Faqat ro&apos;yxatdan o&apos;tganlar uchun
                           </p>
-                        )}
+                        ) : null}
                       </div>
 
                       <Link
@@ -216,7 +227,9 @@ export function OlympiadsClient() {
                             : myEval.hasWeightedPoints
                             ? `Natijani ko'rish (${formatPoints(myEval.earnedPoints)}/${formatPoints(myEval.maxPoints)} ball)`
                             : `Natijani ko'rish (${myEval.correctCount}/${myEval.totalQuestions})`
-                          : !canAccess
+                          : !passesWhitelist
+                          ? "Xonada tasdiqlanish / Finalchilar qulfi"
+                          : !passesReg
                           ? "Avval olimpiadaga ro'yxatdan o'ting"
                           : timeSt.state === "upcoming"
                           ? "Tez orada boshlanadi"

@@ -125,6 +125,8 @@ export interface SatExam {
   revealDelayMinutes: number; // default 60 (1 hour after endsAt)
   shuffleQuestions: boolean;
   requireApprovedMember: boolean;
+  requireWhitelist: boolean;
+  allowedUserIds: string[];
   questions: SatQuestion[];
   isActive: boolean;
   createdAt: string;
@@ -244,9 +246,16 @@ interface AuthContextValue {
     revealDelayMinutes?: number;
     shuffleQuestions?: boolean;
     requireApprovedMember?: boolean;
+    requireWhitelist?: boolean;
+    allowedUserIds?: string[];
     questions: SatQuestion[];
   }) => Promise<AuthResult>;
   toggleSatExamReveal: (id: string, reveal: boolean) => Promise<void>;
+  updateSatExamWhitelist: (
+    id: string,
+    requireWhitelist: boolean,
+    allowedUserIds: string[]
+  ) => Promise<void>;
   deleteSatExam: (id: string) => Promise<void>;
   submitSatAttempt: (params: {
     examId: string;
@@ -430,6 +439,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     : 60,
                 shuffleQuestions: e.shuffle_questions !== false,
                 requireApprovedMember: Boolean(e.require_approved_member),
+                requireWhitelist: Boolean(e.require_whitelist),
+                allowedUserIds: Array.isArray(e.allowed_user_ids)
+                  ? (e.allowed_user_ids as string[])
+                  : [],
                 questions: Array.isArray(e.questions) ? (e.questions as SatQuestion[]) : [],
                 isActive: e.is_active !== false,
                 createdAt: new Date(e.created_at).toLocaleDateString(),
@@ -1387,6 +1400,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       revealDelayMinutes?: number;
       shuffleQuestions?: boolean;
       requireApprovedMember?: boolean;
+      requireWhitelist?: boolean;
+      allowedUserIds?: string[];
       questions: SatQuestion[];
     }): Promise<AuthResult> => {
       if (!params.title.trim() || params.questions.length === 0) {
@@ -1414,6 +1429,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             reveal_delay_minutes: revealDelay,
             shuffle_questions: params.shuffleQuestions !== false,
             require_approved_member: Boolean(params.requireApprovedMember),
+            require_whitelist: Boolean(params.requireWhitelist),
+            allowed_user_ids: params.allowedUserIds || [],
             questions: params.questions,
             is_active: true,
             created_by: user?.id || null,
@@ -1443,6 +1460,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               : 60,
           shuffleQuestions: data.shuffle_questions !== false,
           requireApprovedMember: Boolean(data.require_approved_member),
+          requireWhitelist: Boolean(data.require_whitelist),
+          allowedUserIds: Array.isArray(data.allowed_user_ids)
+            ? (data.allowed_user_ids as string[])
+            : [],
           questions: Array.isArray(data.questions) ? (data.questions as SatQuestion[]) : [],
           isActive: data.is_active !== false,
           createdAt: new Date(data.created_at).toLocaleDateString(),
@@ -1466,6 +1487,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         revealDelayMinutes: revealDelay,
         shuffleQuestions: params.shuffleQuestions !== false,
         requireApprovedMember: Boolean(params.requireApprovedMember),
+        requireWhitelist: Boolean(params.requireWhitelist),
+        allowedUserIds: params.allowedUserIds || [],
         questions: params.questions,
         isActive: true,
         createdAt: new Date().toLocaleDateString(),
@@ -1489,6 +1512,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await supabase
           .from("sat_exams")
           .update({ reveal_answers: reveal })
+          .eq("id", id);
+      } else {
+        safeWriteJSON(STORAGE_KEYS.satExams, nextList);
+      }
+    },
+    [satExams]
+  );
+
+  const updateSatExamWhitelist = useCallback(
+    async (
+      id: string,
+      requireWhitelist: boolean,
+      allowedUserIds: string[]
+    ) => {
+      const uniqueIds = Array.from(new Set(allowedUserIds));
+      const nextList = satExams.map((e) =>
+        e.id === id
+          ? { ...e, requireWhitelist, allowedUserIds: uniqueIds }
+          : e
+      );
+      setSatExams(nextList);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase
+          .from("sat_exams")
+          .update({
+            require_whitelist: requireWhitelist,
+            allowed_user_ids: uniqueIds,
+          })
           .eq("id", id);
       } else {
         safeWriteJSON(STORAGE_KEYS.satExams, nextList);
@@ -1637,6 +1689,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         deleteCalendarItem,
         createSatExam,
         toggleSatExamReveal,
+        updateSatExamWhitelist,
         deleteSatExam,
         submitSatAttempt,
         deleteSatAttempt,

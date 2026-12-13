@@ -14,6 +14,7 @@ import {
   Grid,
   KeyRound,
   Lock,
+  Maximize2,
   PenLine,
   RefreshCw,
   ShieldAlert,
@@ -49,6 +50,56 @@ const SUBJECT_NAMES: Record<string, string> = {
   english: "Ingliz tili",
   programming: "Dasturlash",
 };
+
+interface PersistedExamSession {
+  startedAtMs: number;
+  deadlineMs: number;
+  initialDurationSec: number;
+  answers: Record<string, SatAnswerValue>;
+  flagged: Record<string, boolean>;
+  tabSwitches: number;
+  currentIndex: number;
+}
+
+function getSessionStorageKey(examId: string, userId: string): string {
+  return `nova_v94_exam_session_${examId}_${userId}`;
+}
+
+function readPersistedSession(key: string): PersistedExamSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PersistedExamSession;
+    if (
+      typeof parsed?.deadlineMs !== "number" ||
+      typeof parsed?.startedAtMs !== "number"
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedSession(key: string, data: PersistedExamSession): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearPersistedSession(key: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore
+  }
+}
 
 function formatTimer(seconds: number): string {
   const s = Math.max(0, seconds);
@@ -143,6 +194,31 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
     null
   );
 
+  // Refs to avoid stale closures inside timer / anti-cheat listeners
+  const answersRef = useRef<Record<string, SatAnswerValue>>({});
+  const remainingRef = useRef<number>(0);
+  const initialDurationRef = useRef<number>(0);
+  const startedAtMsRef = useRef<number>(0);
+  const deadlineMsRef = useRef<number>(0);
+  const tabSwitchesRef = useRef<number>(0);
+  const submittedRef = useRef<boolean>(false);
+  const lastViolationTsRef = useRef<number>(0);
+  const enteredFullscreenRef = useRef<boolean>(false);
+  const sessionCheckedRef = useRef<boolean>(false);
+
+  const sessionKey = useMemo(
+    () => (exam && user ? getSessionStorageKey(exam.id, user.id) : null),
+    [exam, user]
+  );
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    remainingRef.current = remainingSeconds;
+  }, [remainingSeconds]);
+
   // Live 1-second clock for schedule countdown & 1-hour delayed reveal countdown
   useEffect(() => {
     if (started) return;
@@ -153,28 +229,8 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
   const presentedQuestions = useMemo(() => {
     if (!exam) return [];
     const seed = `${exam.id}:${user?.id || "anon"}`;
-    return prepareExamPresentation(
-      exam.questions,
-      exam.shuffleQuestions,
-      seed
-    );
+    return prepareExamPresentation(exam.questions, exam.shuffleQuestions, seed);
   }, [exam, user?.id]);
-
-  // Refs to avoid stale closures inside timer / anti-cheat listeners
-  const answersRef = useRef<Record<string, SatAnswerValue>>({});
-  const remainingRef = useRef<number>(0);
-  const initialDurationRef = useRef<number>(0);
-  const tabSwitchesRef = useRef<number>(0);
-  const submittedRef = useRef<boolean>(false);
-  const lastViolationTsRef = useRef<number>(0);
-
-  useEffect(() => {
-    answersRef.current = answers;
-  }, [answers]);
-
-  useEffect(() => {
-    remainingRef.current = remainingSeconds;
-  }, [remainingSeconds]);
 
   const finalizeExam = useCallback(
     async (terminatedByAnticheat: boolean, switchesCount: number) => {
@@ -183,13 +239,30 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
       setSubmitting(true);
       setStarted(false);
 
+      if (sessionKey) {
+        clearPersistedSession(sessionKey);
+      }
+
+      if (typeof document !== "undefined" && document.fullscreenElement) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          // Ignore fullscreen exit failure
+        }
+      }
+
       const finalAnswers = answersRef.current;
       const evalRes = evaluateExamAnswers(exam, finalAnswers);
 
-      const totalDuration = initialDurationRef.current || exam.durationMinutes * 60;
+      const totalDuration =
+        initialDurationRef.current || exam.durationMinutes * 60;
+      const elapsedFromClock =
+        startedAtMsRef.current > 0
+          ? Math.round((Date.now() - startedAtMsRef.current) / 1000)
+          : totalDuration - remainingRef.current;
       const timeSpent = Math.max(
         1,
-        Math.min(totalDuration, totalDuration - remainingRef.current)
+        Math.min(totalDuration, elapsedFromClock)
       );
 
       const res = await submitSatAttempt({
@@ -222,30 +295,80 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
         });
       }
     },
-    [exam, submitSatAttempt, user]
+    [exam, sessionKey, submitSatAttempt, user]
   );
 
-  // Countdown timer
+  // Anti-Refresh Recovery: restore active session if student pressed F5/Reload
+  useEffect(() => {
+    if (!sessionKey || !exam || !user || sessionCheckedRef.current) return;
+    if (existingAttempt || completedAttempt) {
+      clearPersistedSession(sessionKey);
+      sessionCheckedRef.current = true;
+      return;
+    }
+
+    const saved = readPersistedSession(sessionKey);
+    sessionCheckedRef.current = true;
+    if (!saved) return;
+
+    const remSec = Math.floor((saved.deadlineMs - Date.now()) / 1000);
+    answersRef.current = saved.answers || {};
+    tabSwitchesRef.current = saved.tabSwitches || 0;
+    startedAtMsRef.current = saved.startedAtMs;
+    deadlineMsRef.current = saved.deadlineMs;
+    initialDurationRef.current =
+      saved.initialDurationSec || exam.durationMinutes * 60;
+
+    setAnswers(saved.answers || {});
+    setFlagged(saved.flagged || {});
+    setTabSwitches(saved.tabSwitches || 0);
+    setCurrentIndex(
+      Math.min(Math.max(0, saved.currentIndex || 0), Math.max(0, exam.questions.length - 1))
+    );
+
+    if (remSec <= 0) {
+      void finalizeExam(false, saved.tabSwitches || 0);
+    } else {
+      setRemainingSeconds(remSec);
+      setStarted(true);
+    }
+  }, [sessionKey, exam, user, existingAttempt, completedAttempt, finalizeExam]);
+
+  // Persist active exam session to localStorage so F5 cannot reset timer or answers
+  useEffect(() => {
+    if (!started || !sessionKey || deadlineMsRef.current <= 0) return;
+    writePersistedSession(sessionKey, {
+      startedAtMs: startedAtMsRef.current,
+      deadlineMs: deadlineMsRef.current,
+      initialDurationSec: initialDurationRef.current,
+      answers,
+      flagged,
+      tabSwitches,
+      currentIndex,
+    });
+  }, [started, sessionKey, answers, flagged, tabSwitches, currentIndex]);
+
+  // Countdown timer synced to absolute deadlineMs
   useEffect(() => {
     if (!started || !exam) return;
     const interval = setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          void finalizeExam(false, tabSwitchesRef.current);
-          return 0;
-        }
-        return prev - 1;
-      });
+      const rem = Math.ceil((deadlineMsRef.current - Date.now()) / 1000);
+      if (rem <= 0) {
+        clearInterval(interval);
+        setRemainingSeconds(0);
+        void finalizeExam(false, tabSwitchesRef.current);
+      } else {
+        setRemainingSeconds(rem);
+      }
     }, 1000);
     return () => clearInterval(interval);
   }, [started, exam, finalizeExam]);
 
-  // Strict Anti-Cheat: visibilitychange + window blur
+  // Maximum Anti-Cheat: visibilitychange + window blur + fullscreen exit + keyboard/clipboard lockdown
   useEffect(() => {
     if (!started || !exam) return;
 
-    const handleViolation = () => {
+    const handleViolation = (reasonLabel?: string) => {
       if (submittedRef.current) return;
       const now = Date.now();
       if (now - lastViolationTsRef.current < 1500) return;
@@ -259,27 +382,73 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
         void finalizeExam(true, nextSwitches);
       } else {
         setWarningMsg(
-          `DIQQAT! Boshqa sahifa yoki ilovaga o'tdingiz (${nextSwitches}/${exam.maxTabSwitches}). Yana bir marta chiqsangiz imtihon avtomatik to'xtatiladi!`
+          `DIQQAT! ${
+            reasonLabel || "Boshqa sahifa yoki ilovaga o'tdingiz"
+          } (${nextSwitches}/${exam.maxTabSwitches}). Yana bir marta takrorlansa imtihon avtomatik to'xtatiladi!`
         );
       }
     };
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
-        handleViolation();
+        handleViolation("Boshqa tab yoki ilovaga o'tdingiz");
       }
     };
 
     const onWindowBlur = () => {
-      handleViolation();
+      handleViolation("Imtihon oynasidan chiqdingiz");
+    };
+
+    const onFullscreenChange = () => {
+      if (document.fullscreenElement) {
+        enteredFullscreenRef.current = true;
+      } else if (enteredFullscreenRef.current) {
+        handleViolation("To'liq ekran (Fullscreen) rejimidan chiqdingiz");
+      }
+    };
+
+    const onBlockClipboard = (e: ClipboardEvent) => {
+      e.preventDefault();
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      const ctrl = e.ctrlKey || e.metaKey;
+      const blockedCombo =
+        e.key === "F12" ||
+        e.key === "PrintScreen" ||
+        (ctrl && ["c", "x", "v", "u", "p", "s"].includes(key)) ||
+        (ctrl && e.shiftKey && ["i", "j", "c"].includes(key));
+      if (blockedCombo) {
+        e.preventDefault();
+      }
+    };
+
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!submittedRef.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("blur", onWindowBlur);
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    document.addEventListener("copy", onBlockClipboard);
+    document.addEventListener("cut", onBlockClipboard);
+    document.addEventListener("paste", onBlockClipboard);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("beforeunload", onBeforeUnload);
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("blur", onWindowBlur);
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      document.removeEventListener("copy", onBlockClipboard);
+      document.removeEventListener("cut", onBlockClipboard);
+      document.removeEventListener("paste", onBlockClipboard);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("beforeunload", onBeforeUnload);
     };
   }, [started, exam, finalizeExam]);
 
@@ -307,9 +476,14 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
         ? Math.max(10, Math.min(baseDuration, currentTimeStatus.secondsUntilEnd))
         : baseDuration;
 
+    const now = Date.now();
     submittedRef.current = false;
     tabSwitchesRef.current = 0;
+    enteredFullscreenRef.current = false;
+    startedAtMsRef.current = now;
+    deadlineMsRef.current = now + cappedDuration * 1000;
     initialDurationRef.current = cappedDuration;
+
     setTabSwitches(0);
     setWarningMsg(null);
     setAnswers({});
@@ -317,6 +491,16 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
     setCurrentIndex(0);
     setRemainingSeconds(cappedDuration);
     setStarted(true);
+
+    // Attempt fullscreen on supported desktop browsers
+    if (
+      typeof document !== "undefined" &&
+      document.documentElement.requestFullscreen
+    ) {
+      document.documentElement.requestFullscreen().catch(() => {
+        // Gracefully continue if browser denies fullscreen (e.g. mobile)
+      });
+    }
   };
 
   if (loading) {
@@ -387,7 +571,55 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
     );
   }
 
-  // 2. Approved NOVA Member Lock (blocks fake/unapproved alt accounts)
+  // 2. Room Check-In / Stage-2 Finalist Whitelist Lock (blocks outsiders & non-finalists!)
+  const isWhitelisted =
+    !exam.requireWhitelist ||
+    user.role === "admin" ||
+    Boolean(existingAttempt) ||
+    exam.allowedUserIds.includes(user.id);
+
+  if (!isWhitelisted) {
+    return (
+      <section className="nova-airy-bg py-16 pb-24">
+        <div className="nova-container max-w-xl text-center">
+          <div className="rounded-3xl border border-amber-300 bg-white p-8 shadow-academic-lg dark:border-amber-500/35 dark:bg-[#101B32]">
+            <Lock className="mx-auto h-10 w-10 text-amber-500" />
+            <h1 className="mt-4 font-display text-2xl font-extrabold text-nova-navy dark:text-white">
+              Xona yo&apos;qlamasi / Finalchilar qulfi
+            </h1>
+            <p className="mt-2 text-sm text-nova-navy/75 dark:text-white/75">
+              <strong>{exam.title}</strong> faqat imtihon xonasida Admin
+              tomonidan tasdiqlangan (yoki 1-bosqichdan saralangan)
+              ishtirokchilar uchun ochiq.
+            </p>
+            <p className="mt-2 text-xs text-nova-navy/60 dark:text-white/60">
+              Agar hozir imtihon xonasida o&apos;tirgan bo&apos;lsangiz, Admin
+              ismingizni tasdiqlagach pastdagi tugmani bosing.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/olympiads"
+                className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 px-5 py-2.5 text-xs font-bold text-nova-navy dark:border-white/15 dark:text-white"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Ortga
+              </Link>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="inline-flex items-center gap-2 rounded-full bg-nova-blue px-6 py-2.5 text-xs font-bold text-white dark:bg-nova-gold dark:text-nova-navy"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Holatni tekshirish (Yangilash)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 3. Approved NOVA Member Lock
   if (
     exam.requireApprovedMember &&
     user.role !== "admin" &&
@@ -420,7 +652,7 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
     );
   }
 
-  // 3. Olympiad Registration Lock
+  // 4. Olympiad Registration Lock
   const linkedOlympiad = exam.linkedOlympiadId
     ? olympiads.find((o) => o.id === exam.linkedOlympiadId) || null
     : null;
@@ -465,7 +697,7 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
   const canShowAnswers =
     revealStatus.revealed || (user.role === "admin" && adminPreviewAnswers);
 
-  // 4. Result / Locked-Waiting Screen (if already submitted)
+  // 5. Result / Locked-Waiting Screen
   const finalResult = completedAttempt || existingAttempt;
   if (finalResult && !started) {
     const evalResult = evaluateAttempt(exam, finalResult);
@@ -473,7 +705,6 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
       isQuestionAnswered(q, finalResult.answers[q.id])
     ).length;
 
-    // 4A. Answers are HIDDEN (prevents 2nd-account answer leakage!)
     if (!canShowAnswers) {
       return (
         <section className="nova-airy-bg py-10 pb-24 sm:py-14">
@@ -492,9 +723,9 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
                       Imtihon vaqtincha bloklandi
                     </h1>
                     <p className="text-xs leading-relaxed text-nova-navy/75 dark:text-white/75 sm:text-sm">
-                      Test paytida boshqa sahifa yoki ilovaga o&apos;tib ketganingiz
-                      qayd etildi. Xavfsizlik sababli to&apos;g&apos;ri javoblar
-                      ko&apos;rsatilmaydi.
+                      Test paytida boshqa sahifa, ilova yoki to&apos;liq ekrandan
+                      chiqib ketganingiz qayd etildi. Xavfsizlik sababli
+                      to&apos;g&apos;ri javoblar ko&apos;rsatilmaydi.
                     </p>
                     <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-100">
                       <strong>Bilmasdan chiqib ketdingizmi?</strong> Admin&apos;ga
@@ -600,7 +831,7 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
       );
     }
 
-    // 4B. Full Result & Review Screen (after 1-hour delay or Admin manual reveal)
+    // Full Result & Review Screen (after delay or Admin manual reveal)
     return (
       <section className="nova-airy-bg py-8 pb-24 sm:py-12">
         <div className="nova-container max-w-3xl space-y-6">
@@ -612,8 +843,8 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
                   Imtihon Anti-Cheat tizimi tomonidan avtomatik yakunlangan
                 </p>
                 <p className="mt-0.5 opacity-90">
-                  Test paytida boshqa sahifa yoki ilovaga chiqib ketganingiz
-                  qayd etilgan ({finalResult.tabSwitches} marta).
+                  Test paytida qoidabuzarlik qayd etilgan (
+                  {finalResult.tabSwitches} marta).
                 </p>
               </div>
             </div>
@@ -644,7 +875,9 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
                       {formatPoints(evalResult.maxPoints)}
                     </p>
                     <p className="font-mono text-xs font-bold text-white/85">
-                      ball · {evalResult.correctCount}/{evalResult.totalQuestions} to&apos;g&apos;ri ({evalResult.percentage}%)
+                      ball · {evalResult.correctCount}/
+                      {evalResult.totalQuestions} to&apos;g&apos;ri (
+                      {evalResult.percentage}%)
                     </p>
                   </>
                 ) : (
@@ -752,7 +985,7 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
                             "border-emerald-400 bg-emerald-50 font-bold text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-950/40 dark:text-emerald-200";
                         } else if (isChosenOpt && !isRightOpt) {
                           cls =
-                            "border-red-400 bg-red-50 font-bold text-red-800 dark:border-red-500/40 dark:bg-red-950/40 dark:text-red-200";
+                            "border-red-400 bg-red-50 font-bold text-red-800 dark:border-red-500/50 dark:bg-red-950/40 dark:text-red-200";
                         }
                         return (
                           <div
@@ -796,7 +1029,7 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
     );
   }
 
-  // 5. Time Window Gate (Upcoming or Ended — Admin can bypass for testing)
+  // 6. Time Window Gate
   if (!started && user.role !== "admin" && timeStatus.state === "upcoming") {
     return (
       <section className="nova-airy-bg py-14 pb-24">
@@ -863,7 +1096,7 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
     );
   }
 
-  // 6. Pre-exam Briefing + Optional PIN Code Gate
+  // 7. Pre-exam Briefing + Optional PIN Code Gate
   if (!started) {
     return (
       <section className="nova-airy-bg py-10 pb-24 sm:py-14">
@@ -908,26 +1141,28 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
               <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-amber-600 dark:text-amber-400" />
               <div className="space-y-2 text-xs text-amber-950 dark:text-amber-100 sm:text-sm">
                 <p className="font-display text-base font-extrabold">
-                  Qattiq Anti-Cheat va xavfsizlik qoidalari
+                  Maksimal Anti-Cheat va xavfsizlik qoidalari
                 </p>
                 <ul className="list-disc space-y-1 pl-4">
                   <li>
-                    Imtihon boshlangach{" "}
-                    <strong>
-                      boshqa saytga, tabga yoki ilovaga o&apos;tish taqiqlanadi
-                    </strong>
-                    .
+                    Kompyuterda imtihon <strong>to&apos;liq ekran (Fullscreen)</strong>{" "}
+                    rejimida ochiladi; boshqa tab, ilova yoki to&apos;liq ekrandan
+                    chiqish taqiqlanadi.
+                  </li>
+                  <li>
+                    Nusxa olish (`Ctrl+C`), joylash (`Ctrl+V`), ekran bosish va
+                    sahifani yangilab vaqtni qayta boshlash bloklangan.
                   </li>
                   <li>
                     {exam.maxTabSwitches === 1 ? (
                       <strong>
-                        Boshqa oynaga 1 marta chiqsangiz ham test darhol
+                        Qoidabuzarlik 1 marta qayd etilsa ham test darhol
                         to&apos;xtatiladi (faqat Admin ruxsati bilan qayta
                         boshlash mumkin).
                       </strong>
                     ) : (
                       <>
-                        Boshqa oynaga chiqsangiz ogohlantirish olasiz;{" "}
+                        Qoidabuzarlik qayd etilsa ogohlantirish olasiz;{" "}
                         <strong>
                           {exam.maxTabSwitches}-martasida test to&apos;xtatiladi.
                         </strong>
@@ -987,7 +1222,7 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
               disabled={exam.questions.length === 0}
               className="inline-flex items-center gap-2 rounded-full bg-nova-blue px-7 py-3.5 text-sm font-bold text-white shadow-academic transition hover:bg-nova-navy disabled:opacity-50 dark:bg-nova-gold dark:text-nova-navy"
             >
-              <ShieldCheck className="h-4 w-4" />
+              <Maximize2 className="h-4 w-4" />
               Qoidalarga roziman — Imtihonni boshlash
             </button>
           </div>
@@ -996,7 +1231,7 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
     );
   }
 
-  // 7. Active Exam Room (shuffled per student if enabled)
+  // 8. Active Exam Room with Student Watermark
   const currentPresented = presentedQuestions[currentIndex];
   const currentQ = currentPresented?.question;
   const answeredCount = exam.questions.filter((q) =>
@@ -1004,6 +1239,7 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
   ).length;
   const isLowTime = remainingSeconds <= 300;
   const currentIsWritten = currentQ ? isShortAnswerQuestion(currentQ) : false;
+  const watermarkText = `${user.fullName} · ${user.grade}-sinf · ${user.email}`;
 
   return (
     <section
@@ -1062,136 +1298,153 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
           </div>
         )}
 
-        {/* Active Question Card */}
+        {/* Active Question Card + Anti-Photo Student Watermark */}
         {currentQ && currentPresented && (
-          <div className="rounded-3xl border border-nova-navy/10 bg-white p-5 shadow-academic dark:border-white/10 dark:bg-[#101B32] sm:p-8">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-nova-navy/10 pb-3 dark:border-white/10">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-nova-navy font-mono text-xs font-extrabold text-white dark:bg-nova-gold dark:text-nova-navy">
-                  {currentIndex + 1}
-                </span>
-                <span className="text-xs font-semibold text-nova-navy/60 dark:text-white/60">
-                  Jami {presentedQuestions.length} ta savoldan
-                </span>
-                {currentIsWritten && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-nova-blue/10 px-2.5 py-0.5 text-[11px] font-bold text-nova-blue dark:bg-nova-gold/15 dark:text-nova-gold">
-                    <PenLine className="h-3 w-3" />
-                    Yozma javob
+          <div className="relative overflow-hidden rounded-3xl border border-nova-navy/10 bg-white p-5 shadow-academic dark:border-white/10 dark:bg-[#101B32] sm:p-8">
+            {/* Subtle anti-photo watermark */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0 flex flex-col justify-around overflow-hidden opacity-[0.045] dark:opacity-[0.06]"
+            >
+              {[0, 1, 2].map((row) => (
+                <p
+                  key={row}
+                  className="-rotate-12 whitespace-nowrap text-center font-mono text-xs font-bold uppercase tracking-widest text-nova-navy dark:text-white"
+                >
+                  {watermarkText} &nbsp;&nbsp;•&nbsp;&nbsp; {watermarkText}
+                </p>
+              ))}
+            </div>
+
+            <div className="relative z-10">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-nova-navy/10 pb-3 dark:border-white/10">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-nova-navy font-mono text-xs font-extrabold text-white dark:bg-nova-gold dark:text-nova-navy">
+                    {currentIndex + 1}
                   </span>
-                )}
-                {examMeta.hasWeightedPoints && (
-                  <span className="rounded-full bg-[#F5F6FA] px-2.5 py-0.5 font-mono text-[11px] font-bold text-nova-navy/75 dark:bg-white/10 dark:text-white/80">
-                    {formatPoints(getQuestionPoints(currentQ))} ball
+                  <span className="text-xs font-semibold text-nova-navy/60 dark:text-white/60">
+                    Jami {presentedQuestions.length} ta savoldan
                   </span>
-                )}
+                  {currentIsWritten && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-nova-blue/10 px-2.5 py-0.5 text-[11px] font-bold text-nova-blue dark:bg-nova-gold/15 dark:text-nova-gold">
+                      <PenLine className="h-3 w-3" />
+                      Yozma javob
+                    </span>
+                  )}
+                  {examMeta.hasWeightedPoints && (
+                    <span className="rounded-full bg-[#F5F6FA] px-2.5 py-0.5 font-mono text-[11px] font-bold text-nova-navy/75 dark:bg-white/10 dark:text-white/80">
+                      {formatPoints(getQuestionPoints(currentQ))} ball
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFlagged((prev) => ({
+                      ...prev,
+                      [currentQ.id]: !prev[currentQ.id],
+                    }))
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
+                    flagged[currentQ.id]
+                      ? "border-nova-gold bg-nova-gold/20 text-nova-navy dark:text-nova-gold"
+                      : "border-nova-navy/15 text-nova-navy/65 hover:border-nova-gold dark:border-white/15 dark:text-white/65"
+                  }`}
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                  {flagged[currentQ.id] ? "Belgilangan" : "Belgilab qo'yish"}
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setFlagged((prev) => ({
-                    ...prev,
-                    [currentQ.id]: !prev[currentQ.id],
-                  }))
-                }
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
-                  flagged[currentQ.id]
-                    ? "border-nova-gold bg-nova-gold/20 text-nova-navy dark:text-nova-gold"
-                    : "border-nova-navy/15 text-nova-navy/65 hover:border-nova-gold dark:border-white/15 dark:text-white/65"
-                }`}
-              >
-                <Flag className="h-3.5 w-3.5" />
-                {flagged[currentQ.id] ? "Belgilangan" : "Belgilab qo'yish"}
-              </button>
-            </div>
+              <div className="mt-5 whitespace-pre-line text-base font-semibold leading-relaxed text-nova-navy dark:text-white sm:text-lg">
+                {currentQ.prompt}
+              </div>
 
-            <div className="mt-5 whitespace-pre-line text-base font-semibold leading-relaxed text-nova-navy dark:text-white sm:text-lg">
-              {currentQ.prompt}
-            </div>
-
-            {currentIsWritten ? (
-              <div className="mt-6 space-y-2.5">
-                <label className="block text-xs font-bold text-nova-navy/80 dark:text-white/80">
-                  Javobingizni yozing:
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={
-                      typeof answers[currentQ.id] === "string"
-                        ? (answers[currentQ.id] as string)
-                        : ""
-                    }
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setAnswers((prev) => ({
-                        ...prev,
-                        [currentQ.id]: val,
-                      }));
-                    }}
-                    placeholder="Masalan: 42 yoki 3.5 yoki 3/4"
-                    className="select-text w-full rounded-2xl border-2 border-nova-blue/30 bg-[#F5F6FA] px-4 py-3.5 font-mono text-base font-bold text-nova-navy outline-none transition focus:border-nova-blue focus:bg-white dark:border-nova-gold/35 dark:bg-[#0B1324] dark:text-white dark:focus:border-nova-gold"
-                  />
-                  {typeof answers[currentQ.id] === "string" &&
-                    (answers[currentQ.id] as string).length > 0 && (
+              {currentIsWritten ? (
+                <div className="mt-6 space-y-2.5">
+                  <label className="block text-xs font-bold text-nova-navy/80 dark:text-white/80">
+                    Javobingizni yozing:
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={
+                        typeof answers[currentQ.id] === "string"
+                          ? (answers[currentQ.id] as string)
+                          : ""
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [currentQ.id]: val,
+                        }));
+                      }}
+                      placeholder="Masalan: 42 yoki 3.5 yoki 3/4"
+                      className="select-text w-full rounded-2xl border-2 border-nova-blue/30 bg-[#F5F6FA] px-4 py-3.5 font-mono text-base font-bold text-nova-navy outline-none transition focus:border-nova-blue focus:bg-white dark:border-nova-gold/35 dark:bg-[#0B1324] dark:text-white dark:focus:border-nova-gold"
+                    />
+                    {typeof answers[currentQ.id] === "string" &&
+                      (answers[currentQ.id] as string).length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAnswers((prev) => ({
+                              ...prev,
+                              [currentQ.id]: "",
+                            }))
+                          }
+                          className="shrink-0 rounded-xl border border-nova-navy/15 px-3 py-3 text-xs font-bold text-nova-navy/60 hover:text-red-600 dark:border-white/15 dark:text-white/60"
+                        >
+                          Tozalash
+                        </button>
+                      )}
+                  </div>
+                  <p className="text-[11px] text-nova-navy/60 dark:text-white/60">
+                    Son, o&apos;nli kasr (3.5 yoki 3,5), oddiy kasr (3/4) yoki
+                    qisqa javob kiriting.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-6 space-y-3">
+                  {currentPresented.presentedOptions.map((opt, displayIdx) => {
+                    const selected = answers[currentQ.id] === opt.originalIndex;
+                    return (
                       <button
+                        key={opt.originalIndex}
                         type="button"
                         onClick={() =>
                           setAnswers((prev) => ({
                             ...prev,
-                            [currentQ.id]: "",
+                            [currentQ.id]: opt.originalIndex,
                           }))
                         }
-                        className="shrink-0 rounded-xl border border-nova-navy/15 px-3 py-3 text-xs font-bold text-nova-navy/60 hover:text-red-600 dark:border-white/15 dark:text-white/60"
-                      >
-                        Tozalash
-                      </button>
-                    )}
-                </div>
-                <p className="text-[11px] text-nova-navy/60 dark:text-white/60">
-                  Son, o&apos;nli kasr (3.5 yoki 3,5), oddiy kasr (3/4) yoki qisqa
-                  javob kiriting.
-                </p>
-              </div>
-            ) : (
-              <div className="mt-6 space-y-3">
-                {currentPresented.presentedOptions.map((opt, displayIdx) => {
-                  const selected = answers[currentQ.id] === opt.originalIndex;
-                  return (
-                    <button
-                      key={opt.originalIndex}
-                      type="button"
-                      onClick={() =>
-                        setAnswers((prev) => ({
-                          ...prev,
-                          [currentQ.id]: opt.originalIndex,
-                        }))
-                      }
-                      className={`flex w-full items-center gap-3.5 rounded-2xl border p-4 text-left transition ${
-                        selected
-                          ? "border-nova-blue bg-nova-blue/10 ring-2 ring-nova-blue/25 dark:border-nova-gold dark:bg-nova-gold/15 dark:ring-nova-gold/25"
-                          : "border-nova-navy/12 bg-[#F5F6FA] hover:border-nova-blue/50 dark:border-white/12 dark:bg-white/[0.04] dark:hover:border-nova-gold/50"
-                      }`}
-                    >
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-extrabold ${
+                        className={`flex w-full items-center gap-3.5 rounded-2xl border p-4 text-left transition ${
                           selected
-                            ? "border-nova-blue bg-nova-blue text-white dark:border-nova-gold dark:bg-nova-gold dark:text-nova-navy"
-                            : "border-nova-navy/25 text-nova-navy dark:border-white/25 dark:text-white"
+                            ? "border-nova-blue bg-nova-blue/10 ring-2 ring-nova-blue/25 dark:border-nova-gold dark:bg-nova-gold/15 dark:ring-nova-gold/25"
+                            : "border-nova-navy/12 bg-[#F5F6FA] hover:border-nova-blue/50 dark:border-white/12 dark:bg-white/[0.04] dark:hover:border-nova-gold/50"
                         }`}
                       >
-                        {OPTION_LETTERS[displayIdx]}
-                      </span>
-                      <span className="text-sm font-medium text-nova-navy dark:text-white">
-                        {opt.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-extrabold ${
+                            selected
+                              ? "border-nova-blue bg-nova-blue text-white dark:border-nova-gold dark:bg-nova-gold dark:text-nova-navy"
+                              : "border-nova-navy/25 text-nova-navy dark:border-white/25 dark:text-white"
+                          }`}
+                        >
+                          {OPTION_LETTERS[displayIdx]}
+                        </span>
+                        <span className="text-sm font-medium text-nova-navy dark:text-white">
+                          {opt.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
