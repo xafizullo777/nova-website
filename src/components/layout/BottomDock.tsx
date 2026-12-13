@@ -22,13 +22,14 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthProvider";
+import { isStaffRole } from "@/lib/auth/roles";
 
 export function BottomDock() {
   const pathname = usePathname();
   const { user } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const isAdmin = user?.role === "admin";
+  const isAdmin = isStaffRole(user?.role);
 
   // Close drawer on route change or Escape
   useEffect(() => {

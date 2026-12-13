@@ -14,7 +14,8 @@ import {
   evaluateExamAnswers,
 } from "@/lib/exams/scoring";
 
-export type UserRole = "student" | "member" | "admin";
+import { isStaffRole, type UserRole } from "@/lib/auth/roles";
+export type { UserRole };
 export type MembershipStatus = "not_applied" | "pending" | "approved" | "rejected";
 
 export interface NovaUser {
@@ -24,6 +25,7 @@ export interface NovaUser {
   grade: string;
   primarySubject: SubjectSlug;
   role: UserRole;
+  staffTitle?: string | null;
   membershipStatus: MembershipStatus;
 }
 
@@ -32,7 +34,9 @@ export interface ProfileSummary {
   fullName: string;
   email: string;
   grade: string;
+  primarySubject?: SubjectSlug;
   role: UserRole;
+  staffTitle?: string | null;
 }
 
 export interface OlympiadRegistration {
@@ -229,6 +233,25 @@ export interface ResearchProjectItem {
   createdAt: string;
 }
 
+export interface PublicTeamMember {
+  id: string;
+  fullName: string;
+  grade: string;
+  primarySubject: SubjectSlug;
+  role: UserRole;
+  staffTitle?: string | null;
+}
+
+export interface StaffMessageItem {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderRole: UserRole;
+  senderTitle?: string | null;
+  body: string;
+  createdAt: string;
+}
+
 interface AuthResult {
   ok: boolean;
   error?: string;
@@ -253,6 +276,8 @@ interface AuthContextValue {
   leaderboardExamScores: LeaderboardExamScore[];
   leaderboardChallengeScores: LeaderboardChallengeScore[];
   researchProjects: ResearchProjectItem[];
+  publicTeam: PublicTeamMember[];
+  staffMessages: StaffMessageItem[];
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (params: {
     fullName: string;
@@ -405,6 +430,14 @@ interface AuthContextValue {
     imageUrl?: string | null
   ) => Promise<void>;
   deleteResearchProject: (id: string) => Promise<void>;
+  updateMemberRole: (params: {
+    userId: string;
+    role: UserRole;
+    staffTitle?: string | null;
+  }) => Promise<AuthResult>;
+  sendStaffMessage: (body: string) => Promise<AuthResult>;
+  deleteStaffMessage: (id: string) => Promise<void>;
+  refreshStaffMessages: () => Promise<void>;
 }
 
 const STORAGE_KEYS = {
@@ -421,6 +454,7 @@ const STORAGE_KEYS = {
   challenges: "nova_v11_demo_challenges",
   challengeSubmissions: "nova_v11_demo_challenge_subs",
   researchProjects: "nova_v12_demo_research",
+  staffMessages: "nova_v14_demo_staff_messages",
 };
 
 const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
@@ -490,6 +524,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [leaderboardExamScores, setLeaderboardExamScores] = useState<LeaderboardExamScore[]>([]);
   const [leaderboardChallengeScores, setLeaderboardChallengeScores] = useState<LeaderboardChallengeScore[]>([]);
   const [researchProjects, setResearchProjects] = useState<ResearchProjectItem[]>([]);
+  const [publicTeam, setPublicTeam] = useState<PublicTeamMember[]>([]);
+  const [staffMessages, setStaffMessages] = useState<StaffMessageItem[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -509,6 +545,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             { data: lbExams },
             { data: lbChallenges },
             { data: publicResearch },
+            { data: teamData },
           ] = await Promise.all([
             supabase
               .from("olympiads")
@@ -537,6 +574,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             supabase.rpc("get_leaderboard_exam_scores"),
             supabase.rpc("get_leaderboard_challenge_scores"),
             supabase.from("research_projects").select("*").order("created_at", { ascending: false }),
+            supabase.rpc("get_public_team"),
           ]);
 
           if (active && publicOlympiads) {
@@ -702,6 +740,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             );
           }
 
+          if (active && Array.isArray(teamData)) {
+            setPublicTeam(
+              teamData.map((t: Record<string, unknown>) => ({
+                id: String(t.id),
+                fullName: String(t.full_name || "NOVA Jamoasi"),
+                grade: String(t.grade || ""),
+                primarySubject: (t.primary_subject as SubjectSlug) || "mathematics",
+                role: (t.role as UserRole) || "student",
+                staffTitle: (t.staff_title as string) || null,
+              }))
+            );
+          }
+
           const { data: sessionData } = await supabase.auth.getSession();
           const authUser = sessionData.session?.user;
           if (authUser && active) {
@@ -724,6 +775,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               primarySubject:
                 (profile?.primary_subject as SubjectSlug) || "mathematics",
               role,
+              staffTitle: (profile?.staff_title as string) || null,
               membershipStatus:
                 (profile?.membership_status as MembershipStatus) ||
                 "not_applied",
@@ -742,7 +794,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     .order("created_at", { ascending: false });
 
             const attemptsQuery =
-              role === "admin"
+              role === "admin" || role === "exam_manager" || role === "coordinator"
                 ? supabase
                     .from("sat_attempts")
                     .select("*")
@@ -773,6 +825,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               { data: allProfiles },
               { data: attemptsData },
               { data: challengeSubsData },
+              { data: staffMsgsData },
             ] = await Promise.all([
               supabase
                 .from("olympiad_registrations")
@@ -788,14 +841,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 .select("*")
                 .order("created_at", { ascending: false }),
               certQuery,
-              role === "admin"
+              isStaffRole(role)
                 ? supabase
                     .from("profiles")
-                    .select("id, full_name, email, grade, role")
+                    .select("id, full_name, email, grade, primary_subject, role, staff_title")
                     .order("created_at", { ascending: false })
                 : Promise.resolve({ data: null }),
               attemptsQuery,
               challengeSubsQuery,
+              isStaffRole(role)
+                ? supabase
+                    .from("staff_messages")
+                    .select("*")
+                    .order("created_at", { ascending: true })
+                    .limit(100)
+                : Promise.resolve({ data: null }),
             ]);
 
             if (active && regs) {
@@ -857,7 +917,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   fullName: p.full_name,
                   email: p.email,
                   grade: p.grade || "10",
+                  primarySubject: (p.primary_subject as SubjectSlug) || "mathematics",
                   role: (p.role as UserRole) || "student",
+                  staffTitle: (p.staff_title as string) || null,
                 }))
               );
             }
@@ -892,6 +954,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   isCorrect: Boolean(s.is_correct),
                   pointsAwarded: Number(s.points_awarded) || 0,
                   createdAt: new Date(String(s.created_at)).toLocaleString(),
+                }))
+              );
+            }
+
+            if (active && Array.isArray(staffMsgsData)) {
+              setStaffMessages(
+                staffMsgsData.map((m: Record<string, unknown>) => ({
+                  id: String(m.id),
+                  senderId: String(m.sender_id),
+                  senderName: String(m.sender_name || "Admin"),
+                  senderRole: (m.sender_role as UserRole) || "admin",
+                  senderTitle: (m.sender_title as string) || null,
+                  body: String(m.body || ""),
+                  createdAt: new Date(String(m.created_at)).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
                 }))
               );
             }
@@ -952,6 +1031,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const storedChallenges = safeReadJSON<ChallengeItem[]>(STORAGE_KEYS.challenges, []);
         const storedChallengeSubs = safeReadJSON<ChallengeSubmission[]>(STORAGE_KEYS.challengeSubmissions, []);
         setResearchProjects(safeReadJSON<ResearchProjectItem[]>(STORAGE_KEYS.researchProjects, []));
+        setStaffMessages(safeReadJSON<StaffMessageItem[]>(STORAGE_KEYS.staffMessages, []));
         setChallenges(storedChallenges);
         setChallengeSubmissions(storedChallengeSubs);
         setLeaderboardChallengeScores(
@@ -2478,6 +2558,172 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [researchProjects, deleteMediaImage]
   );
 
+  const updateMemberRole = useCallback(
+    async (params: {
+      userId: string;
+      role: UserRole;
+      staffTitle?: string | null;
+    }): Promise<AuthResult> => {
+      if (user?.role !== "admin") {
+        return { ok: false, error: "Faqat Bosh Admin rollarni o'zgartira oladi." };
+      }
+      const cleanTitle = params.staffTitle?.trim() || null;
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("profiles")
+          .update({
+            role: params.role,
+            staff_title: params.role === "student" ? null : cleanTitle,
+          })
+          .eq("id", params.userId);
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+        setProfiles((prev) =>
+          prev.map((p) =>
+            p.id === params.userId
+              ? {
+                  ...p,
+                  role: params.role,
+                  staffTitle: params.role === "student" ? null : cleanTitle,
+                }
+              : p
+          )
+        );
+        const { data: teamData } = await supabase.rpc("get_public_team");
+        if (Array.isArray(teamData)) {
+          setPublicTeam(
+            teamData.map((t: Record<string, unknown>) => ({
+              id: String(t.id),
+              fullName: String(t.full_name || "NOVA Jamoasi"),
+              grade: String(t.grade || ""),
+              primarySubject: (t.primary_subject as SubjectSlug) || "mathematics",
+              role: (t.role as UserRole) || "student",
+              staffTitle: (t.staff_title as string) || null,
+            }))
+          );
+        }
+        return { ok: true };
+      }
+
+      setProfiles((prev) =>
+        prev.map((p) =>
+          p.id === params.userId
+            ? {
+                ...p,
+                role: params.role,
+                staffTitle: params.role === "student" ? null : cleanTitle,
+              }
+            : p
+        )
+      );
+      return { ok: true };
+    },
+    [user?.role]
+  );
+
+  const refreshStaffMessages = useCallback(async () => {
+    if (!isStaffRole(user?.role)) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const { data } = await supabase
+      .from("staff_messages")
+      .select("*")
+      .order("created_at", { ascending: true })
+      .limit(100);
+    if (Array.isArray(data)) {
+      setStaffMessages(
+        data.map((m: Record<string, unknown>) => ({
+          id: String(m.id),
+          senderId: String(m.sender_id),
+          senderName: String(m.sender_name || "Admin"),
+          senderRole: (m.sender_role as UserRole) || "admin",
+          senderTitle: (m.sender_title as string) || null,
+          body: String(m.body || ""),
+          createdAt: new Date(String(m.created_at)).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        }))
+      );
+    }
+  }, [user?.role]);
+
+  const sendStaffMessage = useCallback(
+    async (body: string): Promise<AuthResult> => {
+      if (!user || !isStaffRole(user.role)) {
+        return { ok: false, error: "Faqat NOVA jamoasi xabar yoza oladi." };
+      }
+      const clean = body.trim();
+      if (!clean) return { ok: false, error: "Xabar matnini kiriting." };
+
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("staff_messages")
+          .insert({
+            sender_id: user.id,
+            sender_name: user.fullName,
+            sender_role: user.role,
+            sender_title: user.staffTitle || null,
+            body: clean,
+          })
+          .select("*")
+          .single();
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+        const msg: StaffMessageItem = {
+          id: data.id,
+          senderId: data.sender_id,
+          senderName: data.sender_name,
+          senderRole: (data.sender_role as UserRole) || user.role,
+          senderTitle: data.sender_title || null,
+          body: data.body,
+          createdAt: new Date(data.created_at).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        };
+        setStaffMessages((prev) => [...prev, msg]);
+        return { ok: true };
+      }
+
+      const msg: StaffMessageItem = {
+        id: `smsg-${Date.now()}`,
+        senderId: user.id,
+        senderName: user.fullName,
+        senderRole: user.role,
+        senderTitle: user.staffTitle || null,
+        body: clean,
+        createdAt: new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      };
+      const next = [...staffMessages, msg];
+      setStaffMessages(next);
+      safeWriteJSON(STORAGE_KEYS.staffMessages, next);
+      return { ok: true };
+    },
+    [staffMessages, user]
+  );
+
+  const deleteStaffMessage = useCallback(
+    async (id: string) => {
+      const next = staffMessages.filter((m) => m.id !== id);
+      setStaffMessages(next);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase.from("staff_messages").delete().eq("id", id);
+      } else {
+        safeWriteJSON(STORAGE_KEYS.staffMessages, next);
+      }
+    },
+    [staffMessages]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -2499,6 +2745,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         leaderboardExamScores,
         leaderboardChallengeScores,
         researchProjects,
+        publicTeam,
+        staffMessages,
         signIn,
         signUp,
         signInDemo,
@@ -2534,6 +2782,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         submitResearchProject,
         reviewResearchProject,
         deleteResearchProject,
+        updateMemberRole,
+        sendStaffMessage,
+        deleteStaffMessage,
+        refreshStaffMessages,
       }}
     >
       {children}

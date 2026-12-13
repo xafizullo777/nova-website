@@ -16,6 +16,7 @@ import {
   FileUp,
   FlaskConical,
   LogOut,
+  MessageSquare,
   PlayCircle,
   Plus,
   ShieldCheck,
@@ -40,19 +41,12 @@ import { AdminSatExamsTab } from "@/components/admin/AdminSatExamsTab";
 import { AdminLessonsTab } from "@/components/admin/AdminLessonsTab";
 import { AdminChallengesTab } from "@/components/admin/AdminChallengesTab";
 import { AdminResearchTab } from "@/components/admin/AdminResearchTab";
+import { AdminTeamTab } from "@/components/admin/AdminTeamTab";
+import { AdminStaffChatTab } from "@/components/admin/AdminStaffChatTab";
+import { canAccessAdminTab, isStaffRole, ROLE_LABELS, type AdminTabKey } from "@/lib/auth/roles";
 import type { SubjectSlug } from "@/types";
 
-type AdminTab =
-  | "overview"
-  | "olympiads"
-  | "exams"
-  | "lessons"
-  | "challenges"
-  | "research"
-  | "calendar"
-  | "memberships"
-  | "certificates"
-  | "announcements";
+type AdminTab = AdminTabKey;
 
 const SUBJECT_NAMES: Record<SubjectSlug, string> = {
   mathematics: "Matematika",
@@ -73,6 +67,7 @@ export function AdminDashboardClient() {
     lessons,
     challenges,
     researchProjects,
+    staffMessages,
     applications,
     announcements,
     certificates,
@@ -146,7 +141,7 @@ export function AdminDashboardClient() {
     );
   }
 
-  if (!user || user.role !== "admin") {
+  if (!user || !isStaffRole(user.role)) {
     return (
       <section className="nova-airy-bg py-16 pb-24">
         <div className="nova-container max-w-2xl text-center">
@@ -372,7 +367,21 @@ export function AdminDashboardClient() {
         {/* 5 Admin Tabs */}
         <div className="flex flex-wrap gap-2">
           {[
-            { id: "overview" as const, label: "Umumiy", icon: Sparkles },
+            {
+              id: "overview" as const,
+              label: `Umumiy (${ROLE_LABELS[user.role]})`,
+              icon: Sparkles,
+            },
+            {
+              id: "staff_chat" as const,
+              label: `Jamoa Chati (${staffMessages.length})`,
+              icon: MessageSquare,
+            },
+            {
+              id: "team" as const,
+              label: `Jamoa & Rollar (${profiles.filter((p) => isStaffRole(p.role)).length})`,
+              icon: Users,
+            },
             {
               id: "olympiads" as const,
               label: `Olimpiadalar (${olympiads.length})`,
@@ -418,7 +427,7 @@ export function AdminDashboardClient() {
               label: `E'lonlar (${announcements.length})`,
               icon: Bell,
             },
-          ].map((item) => {
+          ].filter((item) => canAccessAdminTab(user.role, item.id)).map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
             return (
@@ -443,10 +452,12 @@ export function AdminDashboardClient() {
         {tab === "exams" && <AdminSatExamsTab />}
         {tab === "lessons" && <AdminLessonsTab />}
         {tab === "challenges" && <AdminChallengesTab />}
-        {tab === "research" && <AdminResearchTab />}
+        {tab === "research" && canAccessAdminTab(user.role, "research") && <AdminResearchTab />}
+        {tab === "staff_chat" && canAccessAdminTab(user.role, "staff_chat") && <AdminStaffChatTab />}
+        {tab === "team" && canAccessAdminTab(user.role, "team") && <AdminTeamTab />}
 
         {/* OVERVIEW */}
-        {tab === "overview" && (
+        {tab === "overview" && user.role === "admin" && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-nova-blue/20 bg-nova-blue/[0.04] p-4 dark:border-nova-gold/25 dark:bg-nova-gold/10">
             <div>
               <div className="font-display text-sm font-extrabold text-nova-navy dark:text-white">
@@ -525,7 +536,7 @@ export function AdminDashboardClient() {
                 <button
                   key={kpi.label}
                   type="button"
-                  onClick={() => setTab(kpi.target)}
+                  onClick={() => { if (canAccessAdminTab(user.role, kpi.target)) setTab(kpi.target); }}
                   className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 text-left shadow-academic transition hover:-translate-y-0.5 hover:border-nova-blue/35 dark:border-white/10 dark:bg-[#101B32]"
                 >
                   <div className="flex items-center justify-between">

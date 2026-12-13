@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { LeadershipClient } from "@/components/leadership/LeadershipClient";
 
 export const metadata: Metadata = {
-  title: "Leadership",
+  title: "Jamoa va Mentorlar",
   description:
-    "Official governance structure and leadership divisions of NOVA Science & Olympiad Society.",
+    "NOVA Science & Olympiad Society — rahbariyat, olimpiada mas'ullari, mentorlar va koordinatorlar jamoasi.",
 };
 
 export default function LeadershipPage() {
