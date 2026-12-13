@@ -91,6 +91,8 @@ export function AdminDashboardClient() {
   } = useAuth();
 
   const [tab, setTab] = useState<AdminTab>("overview");
+  const [botSetupMsg, setBotSetupMsg] = useState<string | null>(null);
+  const [botSetupBusy, setBotSetupBusy] = useState(false);
 
   // Announcement state
   const [annTitle, setAnnTitle] = useState("");
@@ -444,6 +446,48 @@ export function AdminDashboardClient() {
         {tab === "research" && <AdminResearchTab />}
 
         {/* OVERVIEW */}
+        {tab === "overview" && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-nova-blue/20 bg-nova-blue/[0.04] p-4 dark:border-nova-gold/25 dark:bg-nova-gold/10">
+            <div>
+              <div className="font-display text-sm font-extrabold text-nova-navy dark:text-white">
+                Telegram Bot (@nova_olympiad_bot)
+              </div>
+              <p className="mt-0.5 text-xs text-nova-navy/70 dark:text-white/70">
+                {botSetupMsg ||
+                  "Vercel'da TELEGRAM_BOT_TOKEN saqlangach, shu tugmani 1 marta bosing — bot ulanadi."}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={botSetupBusy}
+              onClick={async () => {
+                setBotSetupBusy(true);
+                setBotSetupMsg("Ulanmoqda...");
+                try {
+                  const res = await fetch("/api/telegram/setup");
+                  const data = await res.json();
+                  if (data?.ok) {
+                    setBotSetupMsg(
+                      "✅ @nova_olympiad_bot muvaffaqiyatli ulandi! Endi Telegram'da /start bosing."
+                    );
+                  } else {
+                    setBotSetupMsg(
+                      `❌ Xatolik: ${data?.error || data?.webhook?.description || "Tokenni tekshiring"}`
+                    );
+                  }
+                } catch {
+                  setBotSetupMsg("❌ Tarmoq xatosi yuz berdi.");
+                } finally {
+                  setBotSetupBusy(false);
+                }
+              }}
+              className="rounded-xl bg-nova-blue px-4 py-2 text-xs font-bold text-white hover:bg-nova-blue/90 disabled:opacity-60 dark:bg-nova-gold dark:text-nova-navy"
+            >
+              {botSetupBusy ? "Ulanmoqda..." : "Botni ulash"}
+            </button>
+          </div>
+        )}
+
         {tab === "overview" && (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {[

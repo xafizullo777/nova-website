@@ -62,6 +62,14 @@ export function Footer() {
             >
               Telegram (@Nova_olympiad)
             </a>
+            <a
+              href="https://t.me/nova_olympiad_bot"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-nova-gold transition-colors"
+            >
+              Bot (@nova_olympiad_bot)
+            </a>
           </div>
         </div>
 
