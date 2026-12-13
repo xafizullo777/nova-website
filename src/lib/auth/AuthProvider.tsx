@@ -23,6 +23,14 @@ export interface NovaUser {
   membershipStatus: MembershipStatus;
 }
 
+export interface ProfileSummary {
+  id: string;
+  fullName: string;
+  email: string;
+  grade: string;
+  role: UserRole;
+}
+
 export interface OlympiadRegistration {
   id: string;
   olympiadId: string;
@@ -53,6 +61,17 @@ export interface AnnouncementItem {
   isSample?: boolean;
 }
 
+export interface CertificateItem {
+  id: string;
+  userId: string;
+  recipientName: string;
+  title: string;
+  category: "Olympiad" | "Research" | "Membership" | "Event";
+  issuedDate: string;
+  verificationCode: string;
+  fileUrl?: string | null;
+}
+
 interface AuthResult {
   ok: boolean;
   error?: string;
@@ -62,9 +81,11 @@ interface AuthContextValue {
   user: NovaUser | null;
   loading: boolean;
   isLiveBackend: boolean;
+  profiles: ProfileSummary[];
   registrations: OlympiadRegistration[];
   applications: MembershipApplication[];
   announcements: AnnouncementItem[];
+  certificates: CertificateItem[];
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (params: {
     fullName: string;
@@ -103,6 +124,15 @@ interface AuthContextValue {
     body: string;
   }) => Promise<void>;
   deleteAnnouncement: (id: string) => Promise<void>;
+  issueCertificate: (params: {
+    userId: string;
+    recipientName: string;
+    title: string;
+    category: CertificateItem["category"];
+    pdfFile?: File | null;
+  }) => Promise<AuthResult>;
+  deleteCertificate: (id: string) => Promise<void>;
+  verifyCertificate: (code: string) => Promise<CertificateItem | null>;
 }
 
 const STORAGE_KEYS = {
@@ -110,6 +140,7 @@ const STORAGE_KEYS = {
   regs: "nova_v4_demo_regs",
   apps: "nova_v4_demo_apps",
   announcements: "nova_v4_demo_announcements",
+  certs: "nova_v5_demo_certs",
 };
 
 const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
@@ -151,16 +182,27 @@ function safeWriteJSON(key: string, value: unknown) {
   }
 }
 
+function generateVerificationCode(): string {
+  const year = new Date().getFullYear();
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 6; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `NOVA-${year}-${suffix}`;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<NovaUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
   const [registrations, setRegistrations] = useState<OlympiadRegistration[]>([]);
   const [applications, setApplications] = useState<MembershipApplication[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(
     DEFAULT_ANNOUNCEMENTS
   );
+  const [certificates, setCertificates] = useState<CertificateItem[]>([]);
 
-  // Hydrate initial state (Supabase if configured, else localStorage preview)
   useEffect(() => {
     let active = true;
 
@@ -177,6 +219,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               .eq("id", authUser.id)
               .single();
 
+            const role = (profile?.role as UserRole) || "student";
             setUser({
               id: authUser.id,
               fullName:
@@ -188,28 +231,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               grade: profile?.grade || "10",
               primarySubject:
                 (profile?.primary_subject as SubjectSlug) || "mathematics",
-              role: (profile?.role as UserRole) || "student",
+              role,
               membershipStatus:
                 (profile?.membership_status as MembershipStatus) ||
                 "not_applied",
             });
 
-            const [{ data: regs }, { data: apps }, { data: anns }] =
-              await Promise.all([
-                supabase
-                  .from("olympiad_registrations")
-                  .select("*")
-                  .eq("user_id", authUser.id)
-                  .order("created_at", { ascending: false }),
-                supabase
-                  .from("membership_applications")
-                  .select("*")
-                  .order("created_at", { ascending: false }),
-                supabase
-                  .from("announcements")
-                  .select("*")
-                  .order("created_at", { ascending: false }),
-              ]);
+            const certQuery =
+              role === "admin"
+                ? supabase
+                    .from("certificates")
+                    .select("*")
+                    .order("created_at", { ascending: false })
+                : supabase
+                    .from("certificates")
+                    .select("*")
+                    .eq("user_id", authUser.id)
+                    .order("created_at", { ascending: false });
+
+            const [
+              { data: regs },
+              { data: apps },
+              { data: anns },
+              { data: certs },
+              { data: allProfiles },
+            ] = await Promise.all([
+              supabase
+                .from("olympiad_registrations")
+                .select("*")
+                .eq("user_id", authUser.id)
+                .order("created_at", { ascending: false }),
+              supabase
+                .from("membership_applications")
+                .select("*")
+                .order("created_at", { ascending: false }),
+              supabase
+                .from("announcements")
+                .select("*")
+                .order("created_at", { ascending: false }),
+              certQuery,
+              role === "admin"
+                ? supabase
+                    .from("profiles")
+                    .select("id, full_name, email, grade, role")
+                    .order("created_at", { ascending: false })
+                : Promise.resolve({ data: null }),
+            ]);
 
             if (active && regs) {
               setRegistrations(
@@ -249,6 +316,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }))
               );
             }
+            if (active && certs) {
+              setCertificates(
+                certs.map((c) => ({
+                  id: c.id,
+                  userId: c.user_id,
+                  recipientName: c.recipient_name || profile?.full_name || "NOVA Student",
+                  title: c.title,
+                  category: (c.category as CertificateItem["category"]) || "Olympiad",
+                  issuedDate: c.issued_date,
+                  verificationCode: c.verification_code,
+                  fileUrl: c.file_url || null,
+                }))
+              );
+            }
+            if (active && allProfiles) {
+              setProfiles(
+                allProfiles.map((p) => ({
+                  id: p.id,
+                  fullName: p.full_name,
+                  email: p.email,
+                  grade: p.grade || "10",
+                  role: (p.role as UserRole) || "student",
+                }))
+              );
+            }
           }
         } catch {
           // Graceful fallback
@@ -273,10 +365,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           STORAGE_KEYS.announcements,
           DEFAULT_ANNOUNCEMENTS
         );
+        const storedCerts = safeReadJSON<CertificateItem[]>(
+          STORAGE_KEYS.certs,
+          []
+        );
         setUser(storedUser);
         setRegistrations(storedRegs);
         setApplications(storedApps);
         setAnnouncements(storedAnns);
+        setCertificates(storedCerts);
+        setProfiles([
+          {
+            id: "demo-student",
+            fullName: "NOVA Student (Preview)",
+            email: "student@nova-society.preview",
+            grade: "10",
+            role: "student",
+          },
+        ]);
         setLoading(false);
       }
     }
@@ -323,7 +429,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: true };
       }
 
-      // Preview Mode sign-in
       const isAdminEmail = cleanEmail.startsWith("admin");
       const previewUser: NovaUser = {
         id: isAdminEmail ? "demo-admin" : "demo-student",
@@ -611,7 +716,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const nextUser: NovaUser = {
           ...user,
           membershipStatus: decision,
-          role: decision === "approved" && user.role !== "admin" ? "member" : user.role,
+          role:
+            decision === "approved" && user.role !== "admin"
+              ? "member"
+              : user.role,
         };
         setUser(nextUser);
         if (!isSupabaseConfigured) safeWriteJSON(STORAGE_KEYS.user, nextUser);
@@ -684,15 +792,155 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [announcements]
   );
 
+  const issueCertificate = useCallback(
+    async (params: {
+      userId: string;
+      recipientName: string;
+      title: string;
+      category: CertificateItem["category"];
+      pdfFile?: File | null;
+    }): Promise<AuthResult> => {
+      const verificationCode = generateVerificationCode();
+      const issuedDate = new Date().toISOString().slice(0, 10);
+      let uploadedFileUrl: string | null = null;
+
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        if (params.pdfFile) {
+          const safeFileName = `${verificationCode}-${params.pdfFile.name.replace(
+            /[^a-zA-Z0-9._-]/g,
+            "_"
+          )}`;
+          const { error: uploadError } = await supabase.storage
+            .from("certificates")
+            .upload(safeFileName, params.pdfFile, {
+              contentType: "application/pdf",
+              upsert: true,
+            });
+          if (uploadError) {
+            return {
+              ok: false,
+              error: `PDF upload failed: ${uploadError.message}`,
+            };
+          }
+          const { data: pubData } = supabase.storage
+            .from("certificates")
+            .getPublicUrl(safeFileName);
+          uploadedFileUrl = pubData.publicUrl;
+        }
+
+        const { data: inserted, error } = await supabase
+          .from("certificates")
+          .insert({
+            user_id: params.userId,
+            recipient_name: params.recipientName.trim(),
+            title: params.title.trim(),
+            category: params.category,
+            issued_date: issuedDate,
+            verification_code: verificationCode,
+            file_url: uploadedFileUrl,
+          })
+          .select("*")
+          .single();
+
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+
+        const nextCert: CertificateItem = {
+          id: inserted.id,
+          userId: inserted.user_id,
+          recipientName: inserted.recipient_name || params.recipientName.trim(),
+          title: inserted.title,
+          category: inserted.category as CertificateItem["category"],
+          issuedDate: inserted.issued_date,
+          verificationCode: inserted.verification_code,
+          fileUrl: inserted.file_url || null,
+        };
+        setCertificates((prev) => [nextCert, ...prev]);
+        return { ok: true };
+      }
+
+      // Preview Mode
+      if (params.pdfFile) {
+        uploadedFileUrl = URL.createObjectURL(params.pdfFile);
+      }
+      const nextCert: CertificateItem = {
+        id: `cert-${Date.now()}`,
+        userId: params.userId || "demo-student",
+        recipientName: params.recipientName.trim(),
+        title: params.title.trim(),
+        category: params.category,
+        issuedDate,
+        verificationCode,
+        fileUrl: uploadedFileUrl,
+      };
+      const nextList = [nextCert, ...certificates];
+      setCertificates(nextList);
+      safeWriteJSON(STORAGE_KEYS.certs, nextList);
+      return { ok: true };
+    },
+    [certificates]
+  );
+
+  const deleteCertificate = useCallback(
+    async (id: string) => {
+      const nextList = certificates.filter((c) => c.id !== id);
+      setCertificates(nextList);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase.from("certificates").delete().eq("id", id);
+      } else {
+        safeWriteJSON(STORAGE_KEYS.certs, nextList);
+      }
+    },
+    [certificates]
+  );
+
+  const verifyCertificate = useCallback(
+    async (code: string): Promise<CertificateItem | null> => {
+      const normalized = code.trim().toUpperCase();
+      if (!normalized) return null;
+
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("certificates")
+          .select("*")
+          .eq("verification_code", normalized)
+          .single();
+        if (error || !data) return null;
+        return {
+          id: data.id,
+          userId: data.user_id,
+          recipientName: data.recipient_name || "NOVA Student",
+          title: data.title,
+          category: (data.category as CertificateItem["category"]) || "Olympiad",
+          issuedDate: data.issued_date,
+          verificationCode: data.verification_code,
+          fileUrl: data.file_url || null,
+        };
+      }
+
+      const found = certificates.find(
+        (c) => c.verificationCode.toUpperCase() === normalized
+      );
+      return found || null;
+    },
+    [certificates]
+  );
+
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
         isLiveBackend: isSupabaseConfigured,
+        profiles,
         registrations,
         applications,
         announcements,
+        certificates,
         signIn,
         signUp,
         signInDemo,
@@ -704,6 +952,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         reviewMembershipApplication,
         publishAnnouncement,
         deleteAnnouncement,
+        issueCertificate,
+        deleteCertificate,
+        verifyCertificate,
       }}
     >
       {children}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Award,
   Menu,
   Moon,
   Sparkles,
@@ -34,7 +35,7 @@ export function Navbar() {
   const pathname = usePathname();
   const { theme, toggleTheme, effectsEnabled, toggleEffects, mounted } =
     useTheme();
-  const { user } = useAuth();
+  const { user, isLiveBackend } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -176,12 +177,21 @@ export function Navbar() {
                   <LayoutDashboard className="h-3.5 w-3.5" />
                   Student Dashboard
                 </Link>
+                {(user?.role === "admin" || !isLiveBackend) && (
+                  <Link
+                    href="/admin"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 bg-[#F5F6FA] px-4 py-2 text-xs font-bold text-nova-navy dark:border-white/15 dark:bg-white/10 dark:text-white"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 text-nova-gold" />
+                    Admin Console
+                  </Link>
+                )}
                 <Link
-                  href="/admin"
+                  href="/verify"
                   className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 bg-[#F5F6FA] px-4 py-2 text-xs font-bold text-nova-navy dark:border-white/15 dark:bg-white/10 dark:text-white"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5 text-nova-gold" />
-                  Admin Console
+                  <Award className="h-3.5 w-3.5 text-nova-gold" />
+                  Verify Certificate
                 </Link>
                 {!user && (
                   <Link

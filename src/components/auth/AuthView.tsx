@@ -121,7 +121,7 @@ export function AuthView({ mode }: AuthViewProps) {
 
           {/* Right Form Column */}
           <div className="p-7 sm:p-10 lg:col-span-7">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl font-extrabold text-nova-navy dark:text-white">
                   {mode === "login" ? "Sign In" : "Create Student Account"}
@@ -132,7 +132,7 @@ export function AuthView({ mode }: AuthViewProps) {
                     : "Open registration for Grades 5–11 — no invite code required."}
                 </p>
               </div>
-              <span className="rounded-full border border-nova-blue/20 bg-nova-blue/8 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-nova-blue dark:border-nova-gold/30 dark:bg-nova-gold/15 dark:text-nova-gold">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-nova-blue/20 bg-nova-blue/8 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-nova-blue dark:border-nova-gold/30 dark:bg-nova-gold/15 dark:text-nova-gold">
                 {isLiveBackend ? "Live Auth" : "Preview Ready"}
               </span>
             </div>

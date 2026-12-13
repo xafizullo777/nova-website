@@ -8,6 +8,8 @@ import {
   Bell,
   Calendar,
   CheckCircle2,
+  Download,
+  ExternalLink,
   LogOut,
   Settings,
   ShieldCheck,
@@ -18,12 +20,18 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthProvider";
+import { downloadNovaCertificatePdf } from "@/lib/certificates/generateCertificatePdf";
 import { SubjectSticker } from "@/components/ui/SubjectSticker";
 import { Badge } from "@/components/ui/Badge";
 import { SAMPLE_EVENTS } from "@/data/events";
 import type { SubjectSlug } from "@/types";
 
-type DashTab = "overview" | "olympiads" | "announcements" | "profile";
+type DashTab =
+  | "overview"
+  | "olympiads"
+  | "certificates"
+  | "announcements"
+  | "profile";
 
 export function StudentDashboardClient() {
   const router = useRouter();
@@ -33,6 +41,7 @@ export function StudentDashboardClient() {
     isLiveBackend,
     registrations,
     announcements,
+    certificates,
     signInDemo,
     signOut,
     updateProfile,
@@ -112,6 +121,10 @@ export function StudentDashboardClient() {
       </section>
     );
   }
+
+  const myCertificates = isLiveBackend
+    ? certificates.filter((c) => c.userId === user.id)
+    : certificates;
 
   const membershipLabel =
     user.membershipStatus === "approved"
@@ -196,6 +209,11 @@ export function StudentDashboardClient() {
               icon: Trophy,
             },
             {
+              id: "certificates" as const,
+              label: `Certificates (${myCertificates.length})`,
+              icon: Award,
+            },
+            {
               id: "announcements" as const,
               label: `Announcements (${announcements.length})`,
               icon: Bell,
@@ -277,11 +295,18 @@ export function StudentDashboardClient() {
                   <Award className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                 </div>
                 <p className="mt-2 font-display text-3xl font-extrabold text-nova-navy dark:text-white">
-                  0
+                  {myCertificates.length}
                 </p>
-                <p className="mt-3 text-xs text-nova-navy/60 dark:text-white/60">
-                  Issued automatically after verified olympiad rounds.
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setTab("certificates")}
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-nova-blue hover:underline dark:text-nova-gold"
+                >
+                  {myCertificates.length > 0
+                    ? "View & Download PDFs"
+                    : "Open Certificates"}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
               </div>
             </div>
 
@@ -428,6 +453,104 @@ export function StudentDashboardClient() {
                     >
                       Remove
                     </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* CERTIFICATES TAB */}
+        {tab === "certificates" && (
+          <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32] sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-2xl font-extrabold text-nova-navy dark:text-white">
+                  My Verified Certificates
+                </h2>
+                <p className="mt-1 text-xs text-nova-navy/60 dark:text-white/60">
+                  Download official NOVA PDF certificates or share your unique
+                  verification link.
+                </p>
+              </div>
+              <Link
+                href="/verify"
+                className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 bg-[#F5F6FA] px-4 py-2 text-xs font-bold text-nova-navy transition hover:border-nova-blue dark:border-white/15 dark:bg-white/10 dark:text-white"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-nova-gold" />
+                Public Verification Portal
+              </Link>
+            </div>
+
+            {myCertificates.length === 0 ? (
+              <div className="mt-6 rounded-2xl border border-dashed border-nova-navy/15 bg-[#F5F6FA] p-8 text-center dark:border-white/15 dark:bg-white/[0.03]">
+                <Award className="mx-auto h-9 w-9 text-nova-gold" />
+                <p className="mt-3 text-sm font-bold text-nova-navy dark:text-white">
+                  No certificates issued yet
+                </p>
+                <p className="mt-1 text-xs text-nova-navy/60 dark:text-white/60">
+                  Once NOVA Executive Council verifies your olympiad results or
+                  research contribution, your downloadable PDF certificates will
+                  appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-6 grid gap-4 md:grid-cols-2">
+                {myCertificates.map((cert) => (
+                  <div
+                    key={cert.id}
+                    className="flex flex-col justify-between rounded-2xl border border-nova-navy/[0.08] bg-[#F5F6FA] p-5 dark:border-white/10 dark:bg-white/[0.04]"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Badge variant="gold">{cert.category}</Badge>
+                        <span className="font-mono text-[11px] text-nova-navy/55 dark:text-white/55">
+                          {cert.issuedDate}
+                        </span>
+                      </div>
+                      <h3 className="mt-3 font-display text-lg font-bold text-nova-navy dark:text-white">
+                        {cert.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-nova-navy/70 dark:text-white/70">
+                        Awarded to <strong>{cert.recipientName}</strong>
+                      </p>
+                      <p className="mt-2 font-mono text-xs font-semibold text-nova-blue dark:text-nova-gold">
+                        ID: {cert.verificationCode}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-2 pt-3 border-t border-nova-navy/[0.07] dark:border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => downloadNovaCertificatePdf(cert)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-nova-blue px-3.5 py-2 text-xs font-bold text-white transition hover:bg-nova-navy dark:bg-nova-gold dark:text-nova-navy"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download Official PDF
+                      </button>
+
+                      {cert.fileUrl && (
+                        <a
+                          href={cert.fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          Open Uploaded PDF
+                        </a>
+                      )}
+
+                      <Link
+                        href={`/verify?code=${encodeURIComponent(
+                          cert.verificationCode
+                        )}`}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-nova-navy/15 bg-white px-3.5 py-2 text-xs font-bold text-nova-navy transition hover:border-nova-blue dark:border-white/15 dark:bg-white/5 dark:text-white"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5 text-nova-gold" />
+                        Verify Online
+                      </Link>
+                    </div>
                   </div>
                 ))}
               </div>
