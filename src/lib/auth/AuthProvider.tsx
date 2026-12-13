@@ -214,6 +214,21 @@ export interface LeaderboardChallengeScore {
   createdAt: string;
 }
 
+export interface ResearchProjectItem {
+  id: string;
+  title: string;
+  category: "Ilmiy loyiha" | "Maqola" | "IT & AI" | "Taqdimot";
+  subjectSlug: SubjectSlug;
+  authorId?: string | null;
+  authorName: string;
+  authorGrade: string;
+  summary: string;
+  linkUrl?: string | null;
+  imageUrl?: string | null;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+}
+
 interface AuthResult {
   ok: boolean;
   error?: string;
@@ -237,6 +252,7 @@ interface AuthContextValue {
   challengeSubmissions: ChallengeSubmission[];
   leaderboardExamScores: LeaderboardExamScore[];
   leaderboardChallengeScores: LeaderboardChallengeScore[];
+  researchProjects: ResearchProjectItem[];
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (params: {
     fullName: string;
@@ -351,7 +367,7 @@ interface AuthContextValue {
   deleteLesson: (id: string) => Promise<void>;
   uploadMediaImage: (
     file: File,
-    folder: "lessons" | "exams" | "challenges"
+    folder: "lessons" | "exams" | "challenges" | "research"
   ) => Promise<{ ok: boolean; url?: string; error?: string }>;
   deleteMediaImage: (url: string) => Promise<void>;
   createChallenge: (params: {
@@ -372,6 +388,23 @@ interface AuthContextValue {
     challengeId: string;
     answer: string;
   }) => Promise<{ ok: boolean; isCorrect?: boolean; pointsAwarded?: number; error?: string }>;
+  submitResearchProject: (params: {
+    title: string;
+    category: ResearchProjectItem["category"];
+    subjectSlug: SubjectSlug;
+    summary: string;
+    linkUrl?: string | null;
+    imageUrl?: string | null;
+    authorName?: string;
+    authorGrade?: string;
+    publishDirectly?: boolean;
+  }) => Promise<AuthResult>;
+  reviewResearchProject: (
+    id: string,
+    status: "approved" | "rejected" | "pending",
+    imageUrl?: string | null
+  ) => Promise<void>;
+  deleteResearchProject: (id: string) => Promise<void>;
 }
 
 const STORAGE_KEYS = {
@@ -387,6 +420,7 @@ const STORAGE_KEYS = {
   lessons: "nova_v10_demo_lessons",
   challenges: "nova_v11_demo_challenges",
   challengeSubmissions: "nova_v11_demo_challenge_subs",
+  researchProjects: "nova_v12_demo_research",
 };
 
 const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
@@ -455,6 +489,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [challengeSubmissions, setChallengeSubmissions] = useState<ChallengeSubmission[]>([]);
   const [leaderboardExamScores, setLeaderboardExamScores] = useState<LeaderboardExamScore[]>([]);
   const [leaderboardChallengeScores, setLeaderboardChallengeScores] = useState<LeaderboardChallengeScore[]>([]);
+  const [researchProjects, setResearchProjects] = useState<ResearchProjectItem[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -473,6 +508,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             { data: publicChallenges },
             { data: lbExams },
             { data: lbChallenges },
+            { data: publicResearch },
           ] = await Promise.all([
             supabase
               .from("olympiads")
@@ -500,6 +536,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               .order("created_at", { ascending: false }),
             supabase.rpc("get_leaderboard_exam_scores"),
             supabase.rpc("get_leaderboard_challenge_scores"),
+            supabase.from("research_projects").select("*").order("created_at", { ascending: false }),
           ]);
 
           if (active && publicOlympiads) {
@@ -642,6 +679,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 isCorrect: Boolean(r.is_correct),
                 pointsAwarded: Number(r.points_awarded) || 0,
                 createdAt: String(r.created_at || ""),
+              }))
+            );
+          }
+
+          if (active && Array.isArray(publicResearch)) {
+            setResearchProjects(
+              publicResearch.map((r: Record<string, unknown>) => ({
+                id: String(r.id),
+                title: String(r.title || ""),
+                category: (r.category as ResearchProjectItem["category"]) || "Ilmiy loyiha",
+                subjectSlug: (r.subject_slug as SubjectSlug) || "mathematics",
+                authorId: (r.author_id as string) || null,
+                authorName: String(r.author_name || "NOVA O'quvchisi"),
+                authorGrade: String(r.author_grade || ""),
+                summary: String(r.summary || ""),
+                linkUrl: (r.link_url as string) || null,
+                imageUrl: (r.image_url as string) || null,
+                status: (r.status as ResearchProjectItem["status"]) || "approved",
+                createdAt: new Date(String(r.created_at)).toLocaleDateString(),
               }))
             );
           }
@@ -895,6 +951,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const storedLessons = safeReadJSON<LessonItem[]>(STORAGE_KEYS.lessons, []);
         const storedChallenges = safeReadJSON<ChallengeItem[]>(STORAGE_KEYS.challenges, []);
         const storedChallengeSubs = safeReadJSON<ChallengeSubmission[]>(STORAGE_KEYS.challengeSubmissions, []);
+        setResearchProjects(safeReadJSON<ResearchProjectItem[]>(STORAGE_KEYS.researchProjects, []));
         setChallenges(storedChallenges);
         setChallengeSubmissions(storedChallengeSubs);
         setLeaderboardChallengeScores(
@@ -1917,7 +1974,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const uploadMediaImage = useCallback(
     async (
       file: File,
-      folder: "lessons" | "exams" | "challenges"
+      folder: "lessons" | "exams" | "challenges" | "research"
     ): Promise<{ ok: boolean; url?: string; error?: string }> => {
       if (!file.type.startsWith("image/")) {
         return { ok: false, error: "Faqat rasm fayllari (PNG, JPG, WebP) ruxsat etiladi." };
@@ -2287,6 +2344,140 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [challenges, challengeSubmissions, user]
   );
 
+  const submitResearchProject = useCallback(
+    async (params: {
+      title: string;
+      category: ResearchProjectItem["category"];
+      subjectSlug: SubjectSlug;
+      summary: string;
+      linkUrl?: string | null;
+      imageUrl?: string | null;
+      authorName?: string;
+      authorGrade?: string;
+      publishDirectly?: boolean;
+    }): Promise<AuthResult> => {
+      if (!user) {
+        return { ok: false, error: "Loyiha yuborish uchun tizimga kiring." };
+      }
+      if (!params.title.trim() || !params.summary.trim()) {
+        return { ok: false, error: "Loyiha nomi va tavsifini kiriting." };
+      }
+      const isAdminPublish = user.role === "admin" && Boolean(params.publishDirectly);
+      const status: ResearchProjectItem["status"] = isAdminPublish ? "approved" : "pending";
+      const safeImageUrl = isAdminPublish ? params.imageUrl?.trim() || null : null;
+      const authorName = (params.authorName || user.fullName).trim();
+      const authorGrade = (params.authorGrade || user.grade).trim();
+
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("research_projects")
+          .insert({
+            title: params.title.trim(),
+            category: params.category,
+            subject_slug: params.subjectSlug,
+            author_id: user.id,
+            author_name: authorName,
+            author_grade: authorGrade,
+            summary: params.summary.trim(),
+            link_url: params.linkUrl?.trim() || null,
+            image_url: safeImageUrl,
+            status,
+          })
+          .select("*")
+          .single();
+
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+        const item: ResearchProjectItem = {
+          id: data.id,
+          title: data.title,
+          category: (data.category as ResearchProjectItem["category"]) || params.category,
+          subjectSlug: (data.subject_slug as SubjectSlug) || params.subjectSlug,
+          authorId: data.author_id || user.id,
+          authorName: data.author_name || authorName,
+          authorGrade: data.author_grade || authorGrade,
+          summary: data.summary,
+          linkUrl: data.link_url || null,
+          imageUrl: data.image_url || null,
+          status: (data.status as ResearchProjectItem["status"]) || status,
+          createdAt: new Date(data.created_at).toLocaleDateString(),
+        };
+        setResearchProjects((prev) => [item, ...prev]);
+        return { ok: true };
+      }
+
+      const item: ResearchProjectItem = {
+        id: `res-${Date.now()}`,
+        title: params.title.trim(),
+        category: params.category,
+        subjectSlug: params.subjectSlug,
+        authorId: user.id,
+        authorName,
+        authorGrade,
+        summary: params.summary.trim(),
+        linkUrl: params.linkUrl?.trim() || null,
+        imageUrl: safeImageUrl,
+        status,
+        createdAt: new Date().toLocaleDateString(),
+      };
+      const nextList = [item, ...researchProjects];
+      setResearchProjects(nextList);
+      safeWriteJSON(STORAGE_KEYS.researchProjects, nextList);
+      return { ok: true };
+    },
+    [researchProjects, user]
+  );
+
+  const reviewResearchProject = useCallback(
+    async (
+      id: string,
+      status: "approved" | "rejected" | "pending",
+      imageUrl?: string | null
+    ) => {
+      const nextList = researchProjects.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              status,
+              imageUrl: imageUrl !== undefined ? imageUrl : r.imageUrl,
+            }
+          : r
+      );
+      setResearchProjects(nextList);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const patch: Record<string, unknown> = { status };
+        if (imageUrl !== undefined) {
+          patch.image_url = imageUrl;
+        }
+        await supabase.from("research_projects").update(patch).eq("id", id);
+      } else {
+        safeWriteJSON(STORAGE_KEYS.researchProjects, nextList);
+      }
+    },
+    [researchProjects]
+  );
+
+  const deleteResearchProject = useCallback(
+    async (id: string) => {
+      const target = researchProjects.find((r) => r.id === id);
+      const nextList = researchProjects.filter((r) => r.id !== id);
+      setResearchProjects(nextList);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase.from("research_projects").delete().eq("id", id);
+        if (target?.imageUrl) {
+          await deleteMediaImage(target.imageUrl);
+        }
+      } else {
+        safeWriteJSON(STORAGE_KEYS.researchProjects, nextList);
+      }
+    },
+    [researchProjects, deleteMediaImage]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -2307,6 +2498,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         challengeSubmissions,
         leaderboardExamScores,
         leaderboardChallengeScores,
+        researchProjects,
         signIn,
         signUp,
         signInDemo,
@@ -2339,6 +2531,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         toggleChallengeActive,
         deleteChallenge,
         submitChallengeAnswer,
+        submitResearchProject,
+        reviewResearchProject,
+        deleteResearchProject,
       }}
     >
       {children}

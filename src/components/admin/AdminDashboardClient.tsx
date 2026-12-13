@@ -14,6 +14,7 @@ import {
   Download,
   ExternalLink,
   FileUp,
+  FlaskConical,
   LogOut,
   PlayCircle,
   Plus,
@@ -38,6 +39,7 @@ import { SubjectSticker } from "@/components/ui/SubjectSticker";
 import { AdminSatExamsTab } from "@/components/admin/AdminSatExamsTab";
 import { AdminLessonsTab } from "@/components/admin/AdminLessonsTab";
 import { AdminChallengesTab } from "@/components/admin/AdminChallengesTab";
+import { AdminResearchTab } from "@/components/admin/AdminResearchTab";
 import type { SubjectSlug } from "@/types";
 
 type AdminTab =
@@ -46,6 +48,7 @@ type AdminTab =
   | "exams"
   | "lessons"
   | "challenges"
+  | "research"
   | "calendar"
   | "memberships"
   | "certificates"
@@ -69,6 +72,7 @@ export function AdminDashboardClient() {
     satExams,
     lessons,
     challenges,
+    researchProjects,
     applications,
     announcements,
     certificates,
@@ -388,6 +392,11 @@ export function AdminDashboardClient() {
               icon: Target,
             },
             {
+              id: "research" as const,
+              label: `Tadqiqotlar (${researchProjects.length})`,
+              icon: FlaskConical,
+            },
+            {
               id: "calendar" as const,
               label: `Kalendar (${calendarItems.length})`,
               icon: Calendar,
@@ -432,6 +441,7 @@ export function AdminDashboardClient() {
         {tab === "exams" && <AdminSatExamsTab />}
         {tab === "lessons" && <AdminLessonsTab />}
         {tab === "challenges" && <AdminChallengesTab />}
+        {tab === "research" && <AdminResearchTab />}
 
         {/* OVERVIEW */}
         {tab === "overview" && (
