@@ -948,6 +948,17 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
                     {q.prompt}
                   </p>
 
+                  {q.imageUrl && (
+                    <div className="mt-3 overflow-hidden rounded-2xl border border-nova-navy/10 bg-[#F5F6FA] p-2 dark:border-white/10 dark:bg-[#0B1324]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={q.imageUrl}
+                        alt={`Savol ${idx + 1} chizmasi`}
+                        className="mx-auto max-h-64 rounded-xl object-contain"
+                      />
+                    </div>
+                  )}
+
                   {isWritten ? (
                     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div
@@ -1360,6 +1371,17 @@ export function SatExamRoomClient({ examId }: { examId: string }) {
               <div className="mt-5 whitespace-pre-line text-base font-semibold leading-relaxed text-nova-navy dark:text-white sm:text-lg">
                 {currentQ.prompt}
               </div>
+
+              {currentQ.imageUrl && (
+                <div className="mt-4 overflow-hidden rounded-2xl border border-nova-navy/10 bg-[#F5F6FA] p-2 dark:border-white/10 dark:bg-[#0B1324]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={currentQ.imageUrl}
+                    alt="Savol chizmasi"
+                    className="mx-auto max-h-72 rounded-xl object-contain"
+                  />
+                </div>
+              )}
 
               {currentIsWritten ? (
                 <div className="mt-6 space-y-2.5">

@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   FileJson,
+  Image as ImageIcon,
   KeyRound,
   Lock,
   PenLine,
@@ -24,7 +25,9 @@ import {
   Trash2,
   Trophy,
   UserCheck,
+  Upload,
   Users,
+  X,
 } from "lucide-react";
 import {
   useAuth,
@@ -87,6 +90,8 @@ export function AdminSatExamsTab() {
     updateSatExamWhitelist,
     deleteSatExam,
     deleteSatAttempt,
+    uploadMediaImage,
+    deleteMediaImage,
   } = useAuth();
 
   // Exam metadata & strict controls
@@ -130,6 +135,8 @@ export function AdminSatExamsTab() {
   const [correctIndex, setCorrectIndex] = useState(0);
   const [qCorrectAnswer, setQCorrectAnswer] = useState("");
   const [qExplanation, setQExplanation] = useState("");
+  const [qImageUrl, setQImageUrl] = useState("");
+  const [uploadingQImg, setUploadingQImg] = useState(false);
 
   // Feedback
   const [saving, setSaving] = useState(false);
@@ -204,6 +211,10 @@ export function AdminSatExamsTab() {
             correctAnswer: ans,
             acceptedAnswers,
             points,
+            imageUrl:
+              typeof item.imageUrl === "string" && item.imageUrl.trim()
+                ? item.imageUrl.trim()
+                : undefined,
             explanation:
               typeof item.explanation === "string"
                 ? item.explanation.trim()
@@ -235,6 +246,10 @@ export function AdminSatExamsTab() {
             ],
             correctIndex: ci,
             points,
+            imageUrl:
+              typeof item.imageUrl === "string" && item.imageUrl.trim()
+                ? item.imageUrl.trim()
+                : undefined,
             explanation:
               typeof item.explanation === "string"
                 ? item.explanation.trim()
@@ -278,12 +293,14 @@ export function AdminSatExamsTab() {
         prompt: qPrompt.trim(),
         correctAnswer: qCorrectAnswer.trim(),
         points,
+        imageUrl: qImageUrl.trim() || undefined,
         explanation: qExplanation.trim() || undefined,
       };
       setQuestions((prev) => [...prev, nextQ]);
       setQPrompt("");
       setQCorrectAnswer("");
       setQExplanation("");
+      setQImageUrl("");
       return;
     }
 
@@ -298,6 +315,7 @@ export function AdminSatExamsTab() {
       options: [optA.trim(), optB.trim(), optC.trim(), optD.trim()],
       correctIndex,
       points,
+      imageUrl: qImageUrl.trim() || undefined,
       explanation: qExplanation.trim() || undefined,
     };
     setQuestions((prev) => [...prev, nextQ]);
@@ -308,6 +326,7 @@ export function AdminSatExamsTab() {
     setOptD("");
     setCorrectIndex(0);
     setQExplanation("");
+    setQImageUrl("");
   };
 
   const handleCreateExam = async (e: React.FormEvent) => {
@@ -796,6 +815,50 @@ export function AdminSatExamsTab() {
             </>
           )}
 
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-nova-navy/15 bg-white px-3.5 py-1.5 text-xs font-bold text-nova-navy hover:border-nova-blue dark:border-white/15 dark:bg-[#0B1324] dark:text-white">
+              <Upload className="h-3.5 w-3.5" />
+              {uploadingQImg ? "Yuklanmoqda..." : "Chizma / Rasm qo'shish (ixtiyoriy)"}
+              <input
+                type="file"
+                accept="image/*"
+                disabled={uploadingQImg}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setError(null);
+                  setUploadingQImg(true);
+                  const res = await uploadMediaImage(file, "exams");
+                  setUploadingQImg(false);
+                  if (!res.ok || !res.url) {
+                    setError(res.error || "Rasmni yuklashda xatolik.");
+                    return;
+                  }
+                  setQImageUrl(res.url);
+                }}
+                className="hidden"
+              />
+            </label>
+            {qImageUrl && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <ImageIcon className="h-3.5 w-3.5" />
+                Rasm biriktirildi
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prev = qImageUrl;
+                    setQImageUrl("");
+                    void deleteMediaImage(prev);
+                  }}
+                  className="text-red-500 hover:text-red-700"
+                  title="Rasmni olib tashlash"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={handleAddSingleQuestion}
@@ -851,6 +914,12 @@ export function AdminSatExamsTab() {
                         <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-nova-navy/70 dark:bg-white/10 dark:text-white/75">
                           {formatPoints(pts)} ball
                         </span>
+                        {q.imageUrl && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-nova-blue/10 px-2 py-0.5 text-[10px] font-bold text-nova-blue dark:bg-nova-gold/15 dark:text-nova-gold">
+                            <ImageIcon className="h-3 w-3" />
+                            Rasm
+                          </span>
+                        )}
                       </div>
                     </div>
                     <button

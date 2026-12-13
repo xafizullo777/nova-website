@@ -9,6 +9,7 @@ import {
   Calendar,
   Home,
   Menu,
+  PlayCircle,
   Moon,
   Sparkles,
   Sun,
@@ -26,6 +27,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 const CORE_LINKS = [
   { label: "Bosh sahifa", href: "/", icon: Home },
   { label: "Olimpiadalar", href: "/olympiads", icon: Trophy },
+  { label: "Darslar va Video", href: "/lessons", icon: PlayCircle },
   { label: "Imtihonlar kalendari", href: "/events", icon: Calendar },
   { label: "Sertifikat tekshirish", href: "/verify", icon: Award },
   { label: "A'zo bo'lish", href: "/membership", icon: UserPlus },

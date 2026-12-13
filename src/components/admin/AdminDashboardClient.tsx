@@ -15,6 +15,7 @@ import {
   ExternalLink,
   FileUp,
   LogOut,
+  PlayCircle,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -34,12 +35,14 @@ import { downloadNovaCertificatePdf } from "@/lib/certificates/generateCertifica
 import { Badge } from "@/components/ui/Badge";
 import { SubjectSticker } from "@/components/ui/SubjectSticker";
 import { AdminSatExamsTab } from "@/components/admin/AdminSatExamsTab";
+import { AdminLessonsTab } from "@/components/admin/AdminLessonsTab";
 import type { SubjectSlug } from "@/types";
 
 type AdminTab =
   | "overview"
   | "olympiads"
   | "exams"
+  | "lessons"
   | "calendar"
   | "memberships"
   | "certificates"
@@ -61,6 +64,7 @@ export function AdminDashboardClient() {
     profiles,
     olympiads,
     satExams,
+    lessons,
     applications,
     announcements,
     certificates,
@@ -370,6 +374,11 @@ export function AdminDashboardClient() {
               icon: ShieldCheck,
             },
             {
+              id: "lessons" as const,
+              label: `Darslar & Video (${lessons.length})`,
+              icon: PlayCircle,
+            },
+            {
               id: "calendar" as const,
               label: `Kalendar (${calendarItems.length})`,
               icon: Calendar,
@@ -412,6 +421,7 @@ export function AdminDashboardClient() {
 
         {/* SAT EXAMS */}
         {tab === "exams" && <AdminSatExamsTab />}
+        {tab === "lessons" && <AdminLessonsTab />}
 
         {/* OVERVIEW */}
         {tab === "overview" && (

@@ -107,7 +107,20 @@ export interface SatQuestion {
   correctAnswer?: string; // primary answer for "short_answer" (supports "|" aliases)
   acceptedAnswers?: string[]; // optional additional accepted answers
   points?: number; // defaults to 1 (supports 0.9, 1.5, 2.6, etc.)
+  imageUrl?: string; // optional geometry diagram or photo
   explanation?: string;
+}
+
+export interface LessonItem {
+  id: string;
+  title: string;
+  subjectSlug: SubjectSlug;
+  gradeCategory: string;
+  category: "Video dars" | "Video yechim" | "Konspekt / Rasm";
+  videoUrl?: string | null;
+  imageUrl?: string | null;
+  description: string;
+  createdAt: string;
 }
 
 export interface SatExam {
@@ -165,6 +178,7 @@ interface AuthContextValue {
   calendarItems: CalendarItem[];
   satExams: SatExam[];
   satAttempts: SatAttempt[];
+  lessons: LessonItem[];
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (params: {
     fullName: string;
@@ -267,6 +281,21 @@ interface AuthContextValue {
     terminatedByAnticheat: boolean;
   }) => Promise<{ ok: boolean; error?: string; attempt?: SatAttempt }>;
   deleteSatAttempt: (id: string) => Promise<void>;
+  createLesson: (params: {
+    title: string;
+    subjectSlug: SubjectSlug;
+    gradeCategory: string;
+    category: LessonItem["category"];
+    videoUrl?: string | null;
+    imageUrl?: string | null;
+    description: string;
+  }) => Promise<AuthResult>;
+  deleteLesson: (id: string) => Promise<void>;
+  uploadMediaImage: (
+    file: File,
+    folder: "lessons" | "exams"
+  ) => Promise<{ ok: boolean; url?: string; error?: string }>;
+  deleteMediaImage: (url: string) => Promise<void>;
 }
 
 const STORAGE_KEYS = {
@@ -279,6 +308,7 @@ const STORAGE_KEYS = {
   calendar: "nova_v7_demo_calendar",
   satExams: "nova_v9_demo_sat_exams",
   satAttempts: "nova_v9_demo_sat_attempts",
+  lessons: "nova_v10_demo_lessons",
 };
 
 const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
@@ -342,6 +372,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [calendarItems, setCalendarItems] = useState<CalendarItem[]>([]);
   const [satExams, setSatExams] = useState<SatExam[]>([]);
   const [satAttempts, setSatAttempts] = useState<SatAttempt[]>([]);
+  const [lessons, setLessons] = useState<LessonItem[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -356,6 +387,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             { data: publicAnns },
             { data: publicCal },
             { data: publicExams },
+            { data: publicLessons },
           ] = await Promise.all([
             supabase
               .from("olympiads")
@@ -371,6 +403,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               .order("event_date", { ascending: true }),
             supabase
               .from("sat_exams")
+              .select("*")
+              .order("created_at", { ascending: false }),
+            supabase
+              .from("lessons")
               .select("*")
               .order("created_at", { ascending: false }),
           ]);
@@ -415,6 +451,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 deadlineDate: c.deadline_date || null,
                 linkUrl: c.link_url || null,
                 note: c.note || "",
+              }))
+            );
+          }
+
+          if (active && publicLessons) {
+            setLessons(
+              publicLessons.map((l) => ({
+                id: l.id,
+                title: l.title,
+                subjectSlug: (l.subject_slug as SubjectSlug) || "mathematics",
+                gradeCategory: l.grade_category || "5–11-sinflar",
+                category:
+                  (l.category as LessonItem["category"]) || "Video dars",
+                videoUrl: l.video_url || null,
+                imageUrl: l.image_url || null,
+                description: l.description || "",
+                createdAt: new Date(l.created_at).toLocaleDateString(),
               }))
             );
           }
@@ -666,6 +719,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCalendarItems(storedCalendar);
         setSatExams(storedSatExams);
         setSatAttempts(storedSatAttempts);
+        const storedLessons = safeReadJSON<LessonItem[]>(STORAGE_KEYS.lessons, []);
+        setLessons(storedLessons);
         setProfiles([
           {
             id: "demo-student",
@@ -1654,6 +1709,141 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [satAttempts]
   );
 
+  const uploadMediaImage = useCallback(
+    async (
+      file: File,
+      folder: "lessons" | "exams"
+    ): Promise<{ ok: boolean; url?: string; error?: string }> => {
+      if (!file.type.startsWith("image/")) {
+        return { ok: false, error: "Faqat rasm fayllari (PNG, JPG, WebP) ruxsat etiladi." };
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        return { ok: false, error: "Rasm hajmi 5 MB dan oshmasligi kerak." };
+      }
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+        const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from("media")
+          .upload(path, file, { cacheControl: "3600", upsert: false });
+        if (upErr) {
+          return { ok: false, error: upErr.message };
+        }
+        const { data: urlData } = supabase.storage
+          .from("media")
+          .getPublicUrl(path);
+        return { ok: true, url: urlData.publicUrl };
+      }
+      return await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () =>
+          resolve({ ok: true, url: String(reader.result || "") });
+        reader.onerror = () =>
+          resolve({ ok: false, error: "Rasmni o'qishda xatolik." });
+        reader.readAsDataURL(file);
+      });
+    },
+    []
+  );
+
+  const deleteMediaImage = useCallback(async (url: string) => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !url) return;
+    const marker = "/storage/v1/object/public/media/";
+    const idx = url.indexOf(marker);
+    if (idx === -1) return;
+    const path = decodeURIComponent(url.slice(idx + marker.length));
+    if (path) {
+      await supabase.storage.from("media").remove([path]);
+    }
+  }, []);
+
+  const createLesson = useCallback(
+    async (params: {
+      title: string;
+      subjectSlug: SubjectSlug;
+      gradeCategory: string;
+      category: LessonItem["category"];
+      videoUrl?: string | null;
+      imageUrl?: string | null;
+      description: string;
+    }): Promise<AuthResult> => {
+      if (!params.title.trim()) {
+        return { ok: false, error: "Dars sarlavhasini kiriting." };
+      }
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("lessons")
+          .insert({
+            title: params.title.trim(),
+            subject_slug: params.subjectSlug,
+            grade_category: params.gradeCategory.trim() || "5–11-sinflar",
+            category: params.category,
+            video_url: params.videoUrl?.trim() || null,
+            image_url: params.imageUrl?.trim() || null,
+            description: params.description.trim(),
+            created_by: user?.id || null,
+          })
+          .select("*")
+          .single();
+
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+        const nextItem: LessonItem = {
+          id: data.id,
+          title: data.title,
+          subjectSlug: (data.subject_slug as SubjectSlug) || "mathematics",
+          gradeCategory: data.grade_category || "5–11-sinflar",
+          category: (data.category as LessonItem["category"]) || "Video dars",
+          videoUrl: data.video_url || null,
+          imageUrl: data.image_url || null,
+          description: data.description || "",
+          createdAt: new Date(data.created_at).toLocaleDateString(),
+        };
+        setLessons((prev) => [nextItem, ...prev]);
+        return { ok: true };
+      }
+
+      const nextItem: LessonItem = {
+        id: `lesson-${Date.now()}`,
+        title: params.title.trim(),
+        subjectSlug: params.subjectSlug,
+        gradeCategory: params.gradeCategory.trim() || "5–11-sinflar",
+        category: params.category,
+        videoUrl: params.videoUrl?.trim() || null,
+        imageUrl: params.imageUrl?.trim() || null,
+        description: params.description.trim(),
+        createdAt: new Date().toLocaleDateString(),
+      };
+      const nextList = [nextItem, ...lessons];
+      setLessons(nextList);
+      safeWriteJSON(STORAGE_KEYS.lessons, nextList);
+      return { ok: true };
+    },
+    [lessons, user?.id]
+  );
+
+  const deleteLesson = useCallback(
+    async (id: string) => {
+      const target = lessons.find((l) => l.id === id);
+      const nextList = lessons.filter((l) => l.id !== id);
+      setLessons(nextList);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase.from("lessons").delete().eq("id", id);
+        if (target?.imageUrl) {
+          await deleteMediaImage(target.imageUrl);
+        }
+      } else {
+        safeWriteJSON(STORAGE_KEYS.lessons, nextList);
+      }
+    },
+    [lessons, deleteMediaImage]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -1669,6 +1859,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         calendarItems,
         satExams,
         satAttempts,
+        lessons,
         signIn,
         signUp,
         signInDemo,
@@ -1693,6 +1884,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         deleteSatExam,
         submitSatAttempt,
         deleteSatAttempt,
+        createLesson,
+        deleteLesson,
+        uploadMediaImage,
+        deleteMediaImage,
       }}
     >
       {children}
