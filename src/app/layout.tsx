@@ -38,35 +38,39 @@ const SITE_URL =
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "NOVA — Science & Olympiad Society",
+    default: "NOVA — Science & Olympiad Society | Maktab Fan Olimpiadalari",
     template: "%s | NOVA Science & Olympiad Society",
   },
   description:
-    "NOVA Science & Olympiad Society — an ambitious student-first platform for Mathematics, Physics, English, Programming, scientific research, and academic olympiads.",
+    "NOVA Science & Olympiad Society — Matematika, Fizika, Ingliz tili va Dasturlash bo'yicha maktab fan olimpiadalari, onlayn testlar, video darslar va ilmiy loyihalar platformasi.",
   keywords: [
     "NOVA",
-    "Science & Olympiad Society",
+    "NOVA olimpiada",
+    "NOVA Science & Olympiad Society",
+    "maktab fan olimpiadalari",
+    "onlayn testlar",
+    "matematika olimpiada",
+    "fizika olimpiada",
+    "ingliz tili",
+    "dasturlash",
+    "Andijon",
     "Academic Olympiads",
-    "Mathematics",
-    "Physics",
-    "English",
-    "Programming",
     "Student Research",
   ],
   openGraph: {
     type: "website",
-    locale: "en_US",
+    locale: "uz_UZ",
     url: SITE_URL,
     siteName: "NOVA Science & Olympiad Society",
-    title: "NOVA — Science & Olympiad Society",
+    title: "NOVA — Science & Olympiad Society | Maktab Fan Olimpiadalari",
     description:
-      "LEARN. INVESTIGATE. COMPETE. CREATE. Student-first platform for academic olympiads, scientific research, and innovation.",
+      "O'RGAN. IZLAN. BELLASH. YARAT. Matematika, Fizika, Ingliz tili va Dasturlash bo'yicha maktab fan olimpiadalari, onlayn testlar va video darslar.",
   },
   twitter: {
     card: "summary_large_image",
     title: "NOVA — Science & Olympiad Society",
     description:
-      "Explore Beyond Limits. Mathematics, Physics, English, Programming & Academic Olympiads.",
+      "Matematika, Fizika, Ingliz tili, Dasturlash va maktab fan olimpiadalari platformasi.",
   },
 };
 
@@ -90,7 +94,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="uz"
       suppressHydrationWarning
       className={`${bricolage.variable} ${onest.variable} ${jetbrainsMono.variable}`}
     >

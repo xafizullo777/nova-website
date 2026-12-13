@@ -5,6 +5,10 @@ const BASE_URL =
 
 const ROUTES = [
   "",
+  "/olympiads",
+  "/lessons",
+  "/events",
+  "/verify",
   "/about",
   "/leadership",
   "/departments",
@@ -12,9 +16,7 @@ const ROUTES = [
   "/subjects/physics",
   "/subjects/english",
   "/subjects/programming",
-  "/olympiads",
   "/research",
-  "/events",
   "/membership",
   "/contact",
   "/academics",
@@ -25,7 +27,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return ROUTES.map((route) => ({
     url: `${BASE_URL}${route}`,
     lastModified: now,
-    changeFrequency: route === "" ? "weekly" : "monthly",
-    priority: route === "" ? 1.0 : 0.8,
+    changeFrequency:
+      route === "" || route === "/olympiads" || route === "/lessons"
+        ? "weekly"
+        : "monthly",
+    priority:
+      route === ""
+        ? 1.0
+        : route === "/olympiads" || route === "/lessons"
+          ? 0.9
+          : 0.8,
   }));
 }

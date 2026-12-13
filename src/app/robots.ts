@@ -1,13 +1,14 @@
 import type { MetadataRoute } from "next";
 
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://nova-website.vercel.app";
+  process.env.NEXT_PUBLIC_SITE_URL || "https://nova-website-roan.vercel.app";
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
       allow: "/",
+      disallow: ["/admin", "/dashboard"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };
