@@ -69,17 +69,20 @@ export function AuthView({ mode }: AuthViewProps) {
       <div className="nova-container">
         <div className="mx-auto grid max-w-5xl overflow-hidden rounded-3xl border border-nova-navy/10 bg-white shadow-academic-lg dark:border-white/12 dark:bg-[#101B32] lg:grid-cols-12">
           {/* Left Visual Brand Column */}
-          <div className="relative flex flex-col justify-between overflow-hidden bg-[#101B32] p-8 text-white sm:p-10 lg:col-span-5">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-nova-blue/35 blur-3xl"
+          <div className="relative flex min-h-[280px] flex-col justify-between overflow-hidden bg-[#0B1324] p-8 text-white sm:p-10 lg:col-span-5">
+            <Image
+              src="/images/auth-star.webp"
+              alt="NOVA Yulduz Foni"
+              fill
+              sizes="(max-width: 1024px) 100vw, 42vw"
+              className="object-cover object-bottom"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-nova-gold/20 blur-3xl"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0B1324]/85 via-[#0B1324]/45 to-[#0B1324]/75"
             />
 
-            <div className="relative space-y-6">
+            <div className="relative z-10 space-y-6">
               <div className="[&_span]:text-white">
                 <NovaLogo showSubtitle size="md" />
               </div>
@@ -90,24 +93,14 @@ export function AuthView({ mode }: AuthViewProps) {
                     ? "NOVA'ga xush kelibsiz!"
                     : "Yangi akkaunt ochish"}
                 </h1>
-                <p className="text-sm leading-relaxed text-white/75">
+                <p className="text-sm leading-relaxed text-white/80">
                   Olimpiadalarga yoziling, e&apos;lonlarni kuzating va rasmiy
                   PDF sertifikatlaringizni bir joyda saqlang.
                 </p>
               </div>
-
-              <div className="relative mx-auto h-36 w-36 nova-float">
-                <Image
-                  src="/images/nova-crystal-hero.webp"
-                  alt="NOVA 3D Kristall Emblemasi"
-                  fill
-                  sizes="144px"
-                  className="rounded-full object-contain shadow-2xl"
-                />
-              </div>
             </div>
 
-            <div className="relative mt-6 space-y-1.5 border-t border-white/10 pt-5 text-xs text-white/75">
+            <div className="relative z-10 mt-10 space-y-1.5 border-t border-white/15 pt-5 text-xs text-white/80">
               <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-nova-gold">
                 O&apos;RGAN. IZLAN. BELLASH. YARAT.
               </p>

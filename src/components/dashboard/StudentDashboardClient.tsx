@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Award,
@@ -150,12 +151,19 @@ export function StudentDashboardClient() {
     <section className="nova-airy-bg py-8 pb-24 sm:py-12">
       <div className="nova-container space-y-6">
         {/* Welcome Banner */}
-        <div className="relative overflow-hidden rounded-3xl bg-[#101B32] p-6 text-white shadow-academic-lg sm:p-8">
+        <div className="relative overflow-hidden rounded-3xl bg-[#0B1324] p-6 text-white shadow-academic-lg sm:p-8">
+          <Image
+            src="/images/dashboard-banner.webp"
+            alt="NOVA Kabinet banneri"
+            fill
+            sizes="(max-width: 1280px) 100vw, 1280px"
+            className="object-cover object-right"
+          />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -top-16 h-60 w-60 rounded-full bg-nova-blue/35 blur-3xl"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B1324]/92 via-[#0B1324]/70 to-[#0B1324]/20"
           />
-          <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <SubjectSticker subject={user.primarySubject} size="lg" />
               <div>

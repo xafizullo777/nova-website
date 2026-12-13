@@ -1,8 +1,10 @@
-unzip -o nova-platform-v7-calendar.zip -d .
-rm -f nova-platform-v7-calendar.zip
-git add -A
-git commit -m "feat: add NOVA v7 exam and competition countdown calendar"
-git push origin main
+#!/bin/bash
+set -e
+unzip -o nova-platform-v8-visuals.zip
+rm -f nova-platform-v8-visuals.zip
+git add .
+git commit -m "NOVA v8: yangi orqa fon rasmlari"
+git push
 
 
 

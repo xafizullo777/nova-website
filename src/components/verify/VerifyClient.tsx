@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import {
   Award,
@@ -53,7 +54,19 @@ export function VerifyClient() {
   return (
     <section className="nova-airy-bg py-10 pb-24 sm:py-16">
       <div className="nova-container max-w-2xl space-y-6">
-        <div className="rounded-3xl bg-[#101B32] p-6 text-white shadow-academic-lg sm:p-8">
+        <div className="relative overflow-hidden rounded-3xl bg-[#0B1324] p-6 text-white shadow-academic-lg sm:p-8">
+          <Image
+            src="/images/auth-star.webp"
+            alt="NOVA Sertifikat foni"
+            fill
+            sizes="(max-width: 768px) 100vw, 672px"
+            className="object-cover object-right opacity-85"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B1324]/95 via-[#0B1324]/75 to-[#0B1324]/30"
+          />
+          <div className="relative z-10">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-nova-gold px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-nova-navy">
             <ShieldCheck className="h-3.5 w-3.5" />
             Rasmiy tekshiruv
@@ -89,6 +102,7 @@ export function VerifyClient() {
               {checking ? "Tekshirilmoqda..." : "Tekshirish"}
             </button>
           </form>
+          </div>
         </div>
 
         {searched && !checking && (

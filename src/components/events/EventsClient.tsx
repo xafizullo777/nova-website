@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   BellPlus,
   Calendar,
@@ -81,8 +82,19 @@ export function EventsClient() {
     <section className="nova-airy-bg py-8 pb-24 sm:py-12">
       <div className="nova-container space-y-6">
         {/* Header */}
-        <div className="rounded-3xl bg-[#101B32] p-6 text-white shadow-academic-lg sm:p-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative overflow-hidden rounded-3xl bg-[#0B1324] p-6 text-white shadow-academic-lg sm:p-8">
+          <Image
+            src="/images/olympiad-observatory.webp"
+            alt="NOVA Kalendar foni"
+            fill
+            sizes="(max-width: 1280px) 100vw, 1280px"
+            className="object-cover object-right"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B1324]/95 via-[#0B1324]/75 to-[#0B1324]/25"
+          />
+          <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-nova-gold px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-nova-navy">
                 <Calendar className="h-3.5 w-3.5" />
