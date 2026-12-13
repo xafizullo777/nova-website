@@ -95,6 +95,42 @@ export interface CalendarItem {
   note: string;
 }
 
+export interface SatQuestion {
+  id: string;
+  prompt: string;
+  options: [string, string, string, string];
+  correctIndex: number; // 0=A, 1=B, 2=C, 3=D
+  explanation?: string;
+}
+
+export interface SatExam {
+  id: string;
+  title: string;
+  subjectSlug: SubjectSlug;
+  gradeCategory: string;
+  durationMinutes: number;
+  maxTabSwitches: number; // 1 = instant kick, 2 = 1 warning then kick
+  linkedOlympiadId?: string | null;
+  questions: SatQuestion[];
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface SatAttempt {
+  id: string;
+  examId: string;
+  userId: string;
+  studentName: string;
+  studentGrade: string;
+  answers: Record<string, number>;
+  score: number;
+  totalQuestions: number;
+  timeSpentSeconds: number;
+  tabSwitches: number;
+  terminatedByAnticheat: boolean;
+  submittedAt: string;
+}
+
 interface AuthResult {
   ok: boolean;
   error?: string;
@@ -111,6 +147,8 @@ interface AuthContextValue {
   certificates: CertificateItem[];
   olympiads: LiveOlympiadItem[];
   calendarItems: CalendarItem[];
+  satExams: SatExam[];
+  satAttempts: SatAttempt[];
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (params: {
     fullName: string;
@@ -178,6 +216,26 @@ interface AuthContextValue {
     note: string;
   }) => Promise<AuthResult>;
   deleteCalendarItem: (id: string) => Promise<void>;
+  createSatExam: (params: {
+    title: string;
+    subjectSlug: SubjectSlug;
+    gradeCategory: string;
+    durationMinutes: number;
+    maxTabSwitches: number;
+    linkedOlympiadId?: string | null;
+    questions: SatQuestion[];
+  }) => Promise<AuthResult>;
+  deleteSatExam: (id: string) => Promise<void>;
+  submitSatAttempt: (params: {
+    examId: string;
+    answers: Record<string, number>;
+    score: number;
+    totalQuestions: number;
+    timeSpentSeconds: number;
+    tabSwitches: number;
+    terminatedByAnticheat: boolean;
+  }) => Promise<{ ok: boolean; error?: string; attempt?: SatAttempt }>;
+  deleteSatAttempt: (id: string) => Promise<void>;
 }
 
 const STORAGE_KEYS = {
@@ -188,6 +246,8 @@ const STORAGE_KEYS = {
   certs: "nova_v5_demo_certs",
   olympiads: "nova_v6_demo_olympiads",
   calendar: "nova_v7_demo_calendar",
+  satExams: "nova_v9_demo_sat_exams",
+  satAttempts: "nova_v9_demo_sat_attempts",
 };
 
 const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
@@ -249,6 +309,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [certificates, setCertificates] = useState<CertificateItem[]>([]);
   const [olympiads, setOlympiads] = useState<LiveOlympiadItem[]>([]);
   const [calendarItems, setCalendarItems] = useState<CalendarItem[]>([]);
+  const [satExams, setSatExams] = useState<SatExam[]>([]);
+  const [satAttempts, setSatAttempts] = useState<SatAttempt[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -262,6 +324,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             { data: publicOlympiads },
             { data: publicAnns },
             { data: publicCal },
+            { data: publicExams },
           ] = await Promise.all([
             supabase
               .from("olympiads")
@@ -275,6 +338,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               .from("exam_calendar")
               .select("*")
               .order("event_date", { ascending: true }),
+            supabase
+              .from("sat_exams")
+              .select("*")
+              .order("created_at", { ascending: false }),
           ]);
 
           if (active && publicOlympiads) {
@@ -321,6 +388,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             );
           }
 
+          if (active && publicExams) {
+            setSatExams(
+              publicExams.map((e) => ({
+                id: e.id,
+                title: e.title,
+                subjectSlug: (e.subject_slug as SubjectSlug) || "mathematics",
+                gradeCategory: e.grade_category || "5–11-sinflar",
+                durationMinutes: Number(e.duration_minutes) || 45,
+                maxTabSwitches: Number(e.max_tab_switches) || 1,
+                linkedOlympiadId: e.linked_olympiad_id || null,
+                questions: Array.isArray(e.questions) ? (e.questions as SatQuestion[]) : [],
+                isActive: e.is_active !== false,
+                createdAt: new Date(e.created_at).toLocaleDateString(),
+              }))
+            );
+          }
+
           const { data: sessionData } = await supabase.auth.getSession();
           const authUser = sessionData.session?.user;
           if (authUser && active) {
@@ -360,12 +444,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     .eq("user_id", authUser.id)
                     .order("created_at", { ascending: false });
 
+            const attemptsQuery =
+              role === "admin"
+                ? supabase
+                    .from("sat_attempts")
+                    .select("*")
+                    .order("submitted_at", { ascending: false })
+                : supabase
+                    .from("sat_attempts")
+                    .select("*")
+                    .eq("user_id", authUser.id)
+                    .order("submitted_at", { ascending: false });
+
             const [
               { data: regs },
               { data: apps },
               { data: anns },
               { data: certs },
               { data: allProfiles },
+              { data: attemptsData },
             ] = await Promise.all([
               supabase
                 .from("olympiad_registrations")
@@ -387,6 +484,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     .select("id, full_name, email, grade, role")
                     .order("created_at", { ascending: false })
                 : Promise.resolve({ data: null }),
+              attemptsQuery,
             ]);
 
             if (active && regs) {
@@ -452,6 +550,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }))
               );
             }
+            if (active && attemptsData) {
+              setSatAttempts(
+                attemptsData.map((a) => ({
+                  id: a.id,
+                  examId: a.exam_id,
+                  userId: a.user_id,
+                  studentName: a.student_name,
+                  studentGrade: a.student_grade || "10",
+                  answers: (a.answers as Record<string, number>) || {},
+                  score: Number(a.score) || 0,
+                  totalQuestions: Number(a.total_questions) || 0,
+                  timeSpentSeconds: Number(a.time_spent_seconds) || 0,
+                  tabSwitches: Number(a.tab_switches) || 0,
+                  terminatedByAnticheat: Boolean(a.terminated_by_anticheat),
+                  submittedAt: new Date(a.submitted_at).toLocaleString(),
+                }))
+              );
+            }
           }
         } catch {
           // Graceful fallback
@@ -488,6 +604,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           STORAGE_KEYS.calendar,
           []
         );
+        const storedSatExams = safeReadJSON<SatExam[]>(
+          STORAGE_KEYS.satExams,
+          []
+        );
+        const storedSatAttempts = safeReadJSON<SatAttempt[]>(
+          STORAGE_KEYS.satAttempts,
+          []
+        );
         setUser(storedUser);
         setRegistrations(storedRegs);
         setApplications(storedApps);
@@ -495,6 +619,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCertificates(storedCerts);
         setOlympiads(storedOlympiads);
         setCalendarItems(storedCalendar);
+        setSatExams(storedSatExams);
+        setSatAttempts(storedSatAttempts);
         setProfiles([
           {
             id: "demo-student",
@@ -1214,6 +1340,182 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [calendarItems]
   );
 
+  const createSatExam = useCallback(
+    async (params: {
+      title: string;
+      subjectSlug: SubjectSlug;
+      gradeCategory: string;
+      durationMinutes: number;
+      maxTabSwitches: number;
+      linkedOlympiadId?: string | null;
+      questions: SatQuestion[];
+    }): Promise<AuthResult> => {
+      if (!params.title.trim() || params.questions.length === 0) {
+        return { ok: false, error: "Test nomi va kamida 1 ta savol kiriting." };
+      }
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("sat_exams")
+          .insert({
+            title: params.title.trim(),
+            subject_slug: params.subjectSlug,
+            grade_category: params.gradeCategory.trim() || "5–11-sinflar",
+            duration_minutes: Math.max(5, params.durationMinutes || 45),
+            max_tab_switches: Math.max(1, params.maxTabSwitches || 1),
+            linked_olympiad_id: params.linkedOlympiadId?.trim() || null,
+            questions: params.questions,
+            is_active: true,
+            created_by: user?.id || null,
+          })
+          .select("*")
+          .single();
+
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+
+        const nextExam: SatExam = {
+          id: data.id,
+          title: data.title,
+          subjectSlug: (data.subject_slug as SubjectSlug) || "mathematics",
+          gradeCategory: data.grade_category || "5–11-sinflar",
+          durationMinutes: Number(data.duration_minutes) || 45,
+          maxTabSwitches: Number(data.max_tab_switches) || 1,
+          linkedOlympiadId: data.linked_olympiad_id || null,
+          questions: Array.isArray(data.questions) ? (data.questions as SatQuestion[]) : [],
+          isActive: data.is_active !== false,
+          createdAt: new Date(data.created_at).toLocaleDateString(),
+        };
+        setSatExams((prev) => [nextExam, ...prev]);
+        return { ok: true };
+      }
+
+      const nextExam: SatExam = {
+        id: `sat-${Date.now()}`,
+        title: params.title.trim(),
+        subjectSlug: params.subjectSlug,
+        gradeCategory: params.gradeCategory.trim() || "5–11-sinflar",
+        durationMinutes: Math.max(5, params.durationMinutes || 45),
+        maxTabSwitches: Math.max(1, params.maxTabSwitches || 1),
+        linkedOlympiadId: params.linkedOlympiadId?.trim() || null,
+        questions: params.questions,
+        isActive: true,
+        createdAt: new Date().toLocaleDateString(),
+      };
+      const nextList = [nextExam, ...satExams];
+      setSatExams(nextList);
+      safeWriteJSON(STORAGE_KEYS.satExams, nextList);
+      return { ok: true };
+    },
+    [satExams, user?.id]
+  );
+
+  const deleteSatExam = useCallback(
+    async (id: string) => {
+      const nextList = satExams.filter((e) => e.id !== id);
+      setSatExams(nextList);
+      setSatAttempts((prev) => prev.filter((a) => a.examId !== id));
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase.from("sat_exams").delete().eq("id", id);
+      } else {
+        safeWriteJSON(STORAGE_KEYS.satExams, nextList);
+      }
+    },
+    [satExams]
+  );
+
+  const submitSatAttempt = useCallback(
+    async (params: {
+      examId: string;
+      answers: Record<string, number>;
+      score: number;
+      totalQuestions: number;
+      timeSpentSeconds: number;
+      tabSwitches: number;
+      terminatedByAnticheat: boolean;
+    }): Promise<{ ok: boolean; error?: string; attempt?: SatAttempt }> => {
+      if (!user) {
+        return { ok: false, error: "Natijani saqlash uchun tizimga kiring." };
+      }
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("sat_attempts")
+          .insert({
+            exam_id: params.examId,
+            user_id: user.id,
+            student_name: user.fullName,
+            student_grade: user.grade,
+            answers: params.answers,
+            score: params.score,
+            total_questions: params.totalQuestions,
+            time_spent_seconds: params.timeSpentSeconds,
+            tab_switches: params.tabSwitches,
+            terminated_by_anticheat: params.terminatedByAnticheat,
+          })
+          .select("*")
+          .single();
+
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+
+        const attempt: SatAttempt = {
+          id: data.id,
+          examId: data.exam_id,
+          userId: data.user_id,
+          studentName: data.student_name,
+          studentGrade: data.student_grade || user.grade,
+          answers: (data.answers as Record<string, number>) || {},
+          score: Number(data.score) || 0,
+          totalQuestions: Number(data.total_questions) || 0,
+          timeSpentSeconds: Number(data.time_spent_seconds) || 0,
+          tabSwitches: Number(data.tab_switches) || 0,
+          terminatedByAnticheat: Boolean(data.terminated_by_anticheat),
+          submittedAt: new Date(data.submitted_at).toLocaleString(),
+        };
+        setSatAttempts((prev) => [attempt, ...prev.filter((a) => !(a.examId === attempt.examId && a.userId === attempt.userId))]);
+        return { ok: true, attempt };
+      }
+
+      const attempt: SatAttempt = {
+        id: `att-${Date.now()}`,
+        examId: params.examId,
+        userId: user.id,
+        studentName: user.fullName,
+        studentGrade: user.grade,
+        answers: params.answers,
+        score: params.score,
+        totalQuestions: params.totalQuestions,
+        timeSpentSeconds: params.timeSpentSeconds,
+        tabSwitches: params.tabSwitches,
+        terminatedByAnticheat: params.terminatedByAnticheat,
+        submittedAt: new Date().toLocaleString(),
+      };
+      const nextList = [attempt, ...satAttempts.filter((a) => !(a.examId === attempt.examId && a.userId === attempt.userId))];
+      setSatAttempts(nextList);
+      safeWriteJSON(STORAGE_KEYS.satAttempts, nextList);
+      return { ok: true, attempt };
+    },
+    [satAttempts, user]
+  );
+
+  const deleteSatAttempt = useCallback(
+    async (id: string) => {
+      const nextList = satAttempts.filter((a) => a.id !== id);
+      setSatAttempts(nextList);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase.from("sat_attempts").delete().eq("id", id);
+      } else {
+        safeWriteJSON(STORAGE_KEYS.satAttempts, nextList);
+      }
+    },
+    [satAttempts]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -1227,6 +1529,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         certificates,
         olympiads,
         calendarItems,
+        satExams,
+        satAttempts,
         signIn,
         signUp,
         signInDemo,
@@ -1245,6 +1549,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         deleteOlympiad,
         createCalendarItem,
         deleteCalendarItem,
+        createSatExam,
+        deleteSatExam,
+        submitSatAttempt,
+        deleteSatAttempt,
       }}
     >
       {children}

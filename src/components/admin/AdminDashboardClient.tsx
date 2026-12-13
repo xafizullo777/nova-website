@@ -33,11 +33,13 @@ import {
 import { downloadNovaCertificatePdf } from "@/lib/certificates/generateCertificatePdf";
 import { Badge } from "@/components/ui/Badge";
 import { SubjectSticker } from "@/components/ui/SubjectSticker";
+import { AdminSatExamsTab } from "@/components/admin/AdminSatExamsTab";
 import type { SubjectSlug } from "@/types";
 
 type AdminTab =
   | "overview"
   | "olympiads"
+  | "exams"
   | "calendar"
   | "memberships"
   | "certificates"
@@ -58,6 +60,7 @@ export function AdminDashboardClient() {
     isLiveBackend,
     profiles,
     olympiads,
+    satExams,
     applications,
     announcements,
     certificates,
@@ -362,6 +365,11 @@ export function AdminDashboardClient() {
               icon: Trophy,
             },
             {
+              id: "exams" as const,
+              label: `Onlayn Testlar (${satExams.length})`,
+              icon: ShieldCheck,
+            },
+            {
               id: "calendar" as const,
               label: `Kalendar (${calendarItems.length})`,
               icon: Calendar,
@@ -401,6 +409,9 @@ export function AdminDashboardClient() {
             );
           })}
         </div>
+
+        {/* SAT EXAMS */}
+        {tab === "exams" && <AdminSatExamsTab />}
 
         {/* OVERVIEW */}
         {tab === "overview" && (
