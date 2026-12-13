@@ -95,11 +95,18 @@ export interface CalendarItem {
   note: string;
 }
 
+export type SatQuestionType = "mcq" | "short_answer";
+export type SatAnswerValue = number | string;
+
 export interface SatQuestion {
   id: string;
+  type?: SatQuestionType; // defaults to "mcq"
   prompt: string;
-  options: [string, string, string, string];
-  correctIndex: number; // 0=A, 1=B, 2=C, 3=D
+  options?: [string, string, string, string]; // required for "mcq"
+  correctIndex?: number; // 0=A, 1=B, 2=C, 3=D (for "mcq")
+  correctAnswer?: string; // primary answer for "short_answer" (supports "|" aliases)
+  acceptedAnswers?: string[]; // optional additional accepted answers
+  points?: number; // defaults to 1 (supports 0.9, 1.5, 2.6, etc.)
   explanation?: string;
 }
 
@@ -111,6 +118,13 @@ export interface SatExam {
   durationMinutes: number;
   maxTabSwitches: number; // 1 = instant kick, 2 = 1 warning then kick
   linkedOlympiadId?: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  accessCode?: string | null;
+  revealAnswers: boolean;
+  revealDelayMinutes: number; // default 60 (1 hour after endsAt)
+  shuffleQuestions: boolean;
+  requireApprovedMember: boolean;
   questions: SatQuestion[];
   isActive: boolean;
   createdAt: string;
@@ -122,7 +136,7 @@ export interface SatAttempt {
   userId: string;
   studentName: string;
   studentGrade: string;
-  answers: Record<string, number>;
+  answers: Record<string, SatAnswerValue>;
   score: number;
   totalQuestions: number;
   timeSpentSeconds: number;
@@ -223,12 +237,20 @@ interface AuthContextValue {
     durationMinutes: number;
     maxTabSwitches: number;
     linkedOlympiadId?: string | null;
+    startsAt?: string | null;
+    endsAt?: string | null;
+    accessCode?: string | null;
+    revealAnswers?: boolean;
+    revealDelayMinutes?: number;
+    shuffleQuestions?: boolean;
+    requireApprovedMember?: boolean;
     questions: SatQuestion[];
   }) => Promise<AuthResult>;
+  toggleSatExamReveal: (id: string, reveal: boolean) => Promise<void>;
   deleteSatExam: (id: string) => Promise<void>;
   submitSatAttempt: (params: {
     examId: string;
-    answers: Record<string, number>;
+    answers: Record<string, SatAnswerValue>;
     score: number;
     totalQuestions: number;
     timeSpentSeconds: number;
@@ -398,6 +420,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 durationMinutes: Number(e.duration_minutes) || 45,
                 maxTabSwitches: Number(e.max_tab_switches) || 1,
                 linkedOlympiadId: e.linked_olympiad_id || null,
+                startsAt: e.starts_at || null,
+                endsAt: e.ends_at || null,
+                accessCode: e.access_code || null,
+                revealAnswers: Boolean(e.reveal_answers),
+                revealDelayMinutes:
+                  e.reveal_delay_minutes !== undefined && e.reveal_delay_minutes !== null
+                    ? Number(e.reveal_delay_minutes)
+                    : 60,
+                shuffleQuestions: e.shuffle_questions !== false,
+                requireApprovedMember: Boolean(e.require_approved_member),
                 questions: Array.isArray(e.questions) ? (e.questions as SatQuestion[]) : [],
                 isActive: e.is_active !== false,
                 createdAt: new Date(e.created_at).toLocaleDateString(),
@@ -558,7 +590,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   userId: a.user_id,
                   studentName: a.student_name,
                   studentGrade: a.student_grade || "10",
-                  answers: (a.answers as Record<string, number>) || {},
+                  answers: (a.answers as Record<string, SatAnswerValue>) || {},
                   score: Number(a.score) || 0,
                   totalQuestions: Number(a.total_questions) || 0,
                   timeSpentSeconds: Number(a.time_spent_seconds) || 0,
@@ -1348,11 +1380,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       durationMinutes: number;
       maxTabSwitches: number;
       linkedOlympiadId?: string | null;
+      startsAt?: string | null;
+      endsAt?: string | null;
+      accessCode?: string | null;
+      revealAnswers?: boolean;
+      revealDelayMinutes?: number;
+      shuffleQuestions?: boolean;
+      requireApprovedMember?: boolean;
       questions: SatQuestion[];
     }): Promise<AuthResult> => {
       if (!params.title.trim() || params.questions.length === 0) {
         return { ok: false, error: "Test nomi va kamida 1 ta savol kiriting." };
       }
+      const revealDelay =
+        typeof params.revealDelayMinutes === "number" && params.revealDelayMinutes >= 0
+          ? params.revealDelayMinutes
+          : 60;
       const supabase = getSupabaseClient();
       if (supabase) {
         const { data, error } = await supabase
@@ -1364,6 +1407,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             duration_minutes: Math.max(5, params.durationMinutes || 45),
             max_tab_switches: Math.max(1, params.maxTabSwitches || 1),
             linked_olympiad_id: params.linkedOlympiadId?.trim() || null,
+            starts_at: params.startsAt || null,
+            ends_at: params.endsAt || null,
+            access_code: params.accessCode?.trim() || null,
+            reveal_answers: Boolean(params.revealAnswers),
+            reveal_delay_minutes: revealDelay,
+            shuffle_questions: params.shuffleQuestions !== false,
+            require_approved_member: Boolean(params.requireApprovedMember),
             questions: params.questions,
             is_active: true,
             created_by: user?.id || null,
@@ -1383,6 +1433,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           durationMinutes: Number(data.duration_minutes) || 45,
           maxTabSwitches: Number(data.max_tab_switches) || 1,
           linkedOlympiadId: data.linked_olympiad_id || null,
+          startsAt: data.starts_at || null,
+          endsAt: data.ends_at || null,
+          accessCode: data.access_code || null,
+          revealAnswers: Boolean(data.reveal_answers),
+          revealDelayMinutes:
+            data.reveal_delay_minutes !== undefined && data.reveal_delay_minutes !== null
+              ? Number(data.reveal_delay_minutes)
+              : 60,
+          shuffleQuestions: data.shuffle_questions !== false,
+          requireApprovedMember: Boolean(data.require_approved_member),
           questions: Array.isArray(data.questions) ? (data.questions as SatQuestion[]) : [],
           isActive: data.is_active !== false,
           createdAt: new Date(data.created_at).toLocaleDateString(),
@@ -1399,6 +1459,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         durationMinutes: Math.max(5, params.durationMinutes || 45),
         maxTabSwitches: Math.max(1, params.maxTabSwitches || 1),
         linkedOlympiadId: params.linkedOlympiadId?.trim() || null,
+        startsAt: params.startsAt || null,
+        endsAt: params.endsAt || null,
+        accessCode: params.accessCode?.trim() || null,
+        revealAnswers: Boolean(params.revealAnswers),
+        revealDelayMinutes: revealDelay,
+        shuffleQuestions: params.shuffleQuestions !== false,
+        requireApprovedMember: Boolean(params.requireApprovedMember),
         questions: params.questions,
         isActive: true,
         createdAt: new Date().toLocaleDateString(),
@@ -1409,6 +1476,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { ok: true };
     },
     [satExams, user?.id]
+  );
+
+  const toggleSatExamReveal = useCallback(
+    async (id: string, reveal: boolean) => {
+      const nextList = satExams.map((e) =>
+        e.id === id ? { ...e, revealAnswers: reveal } : e
+      );
+      setSatExams(nextList);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase
+          .from("sat_exams")
+          .update({ reveal_answers: reveal })
+          .eq("id", id);
+      } else {
+        safeWriteJSON(STORAGE_KEYS.satExams, nextList);
+      }
+    },
+    [satExams]
   );
 
   const deleteSatExam = useCallback(
@@ -1429,7 +1515,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const submitSatAttempt = useCallback(
     async (params: {
       examId: string;
-      answers: Record<string, number>;
+      answers: Record<string, SatAnswerValue>;
       score: number;
       totalQuestions: number;
       timeSpentSeconds: number;
@@ -1468,7 +1554,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           userId: data.user_id,
           studentName: data.student_name,
           studentGrade: data.student_grade || user.grade,
-          answers: (data.answers as Record<string, number>) || {},
+          answers: (data.answers as Record<string, SatAnswerValue>) || {},
           score: Number(data.score) || 0,
           totalQuestions: Number(data.total_questions) || 0,
           timeSpentSeconds: Number(data.time_spent_seconds) || 0,
@@ -1550,6 +1636,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         createCalendarItem,
         deleteCalendarItem,
         createSatExam,
+        toggleSatExamReveal,
         deleteSatExam,
         submitSatAttempt,
         deleteSatAttempt,

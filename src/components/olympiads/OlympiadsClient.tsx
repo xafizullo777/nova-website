@@ -16,6 +16,13 @@ import {
   X,
 } from "lucide-react";
 import { useAuth, type LiveOlympiadItem } from "@/lib/auth/AuthProvider";
+import {
+  evaluateAttempt,
+  formatPoints,
+  getAnswerRevealStatus,
+  getExamTimeStatus,
+  isShortAnswerQuestion,
+} from "@/lib/exams/scoring";
 import { SubjectSticker } from "@/components/ui/SubjectSticker";
 import { Badge } from "@/components/ui/Badge";
 import type { SubjectSlug } from "@/types";
@@ -144,6 +151,13 @@ export function OlympiadsClient() {
                         (a) => a.examId === exam.id && a.userId === user.id
                       )
                     : null;
+                  const myEval = myAttempt ? evaluateAttempt(exam, myAttempt) : null;
+                  const nowMs = Date.now();
+                  const timeSt = getExamTimeStatus(exam, nowMs);
+                  const revSt = getAnswerRevealStatus(exam, nowMs);
+                  const writtenCount = exam.questions.filter((q) =>
+                    isShortAnswerQuestion(q)
+                  ).length;
                   const requiresReg = Boolean(exam.linkedOlympiadId);
                   const canAccess =
                     !requiresReg ||
@@ -162,7 +176,8 @@ export function OlympiadsClient() {
                             {SUBJECT_LABELS[exam.subjectSlug]}
                           </Badge>
                           <span className="font-mono text-xs font-bold text-nova-navy/65 dark:text-white/65">
-                            {exam.questions.length} savol ·{" "}
+                            {exam.questions.length} savol
+                            {writtenCount > 0 ? ` (${writtenCount} yozma)` : ""} ·{" "}
                             {exam.durationMinutes} daq
                           </span>
                         </div>
@@ -193,10 +208,20 @@ export function OlympiadsClient() {
                             : "bg-nova-blue text-white hover:bg-nova-navy dark:bg-nova-gold dark:text-nova-navy"
                         }`}
                       >
-                        {myAttempt
-                          ? `Natijani ko'rish (${myAttempt.score}/${myAttempt.totalQuestions})`
+                        {myAttempt && myEval
+                          ? myAttempt.terminatedByAnticheat && !revSt.revealed
+                            ? "Anti-Cheat to'xtatgan — Ruxsat kutilmoqda"
+                            : !revSt.revealed
+                            ? "Topshirilgan — Yechimlar kutilmoqda"
+                            : myEval.hasWeightedPoints
+                            ? `Natijani ko'rish (${formatPoints(myEval.earnedPoints)}/${formatPoints(myEval.maxPoints)} ball)`
+                            : `Natijani ko'rish (${myEval.correctCount}/${myEval.totalQuestions})`
                           : !canAccess
                           ? "Avval olimpiadaga ro'yxatdan o'ting"
+                          : timeSt.state === "upcoming"
+                          ? "Tez orada boshlanadi"
+                          : timeSt.state === "ended"
+                          ? "Imtihon yakunlangan"
                           : "Testni boshlash"}
                         {canAccess || myAttempt ? (
                           <ArrowRight className="h-3.5 w-3.5" />

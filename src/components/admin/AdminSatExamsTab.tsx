@@ -3,30 +3,54 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
+  CalendarClock,
   CheckCircle2,
   Clock,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileJson,
+  KeyRound,
   Lock,
+  PenLine,
   Plus,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  Shuffle,
   Trash2,
   Trophy,
+  UserCheck,
 } from "lucide-react";
 import {
   useAuth,
   type SatQuestion,
+  type SatQuestionType,
 } from "@/lib/auth/AuthProvider";
+import {
+  evaluateAttempt,
+  formatPoints,
+  getAnswerRevealStatus,
+  getQuestionPoints,
+  isShortAnswerQuestion,
+} from "@/lib/exams/scoring";
 import type { SubjectSlug } from "@/types";
 
 const SAMPLE_JSON = `[
   {
+    "type": "mcq",
     "prompt": "Agar 3x + 7 = 22 bo'lsa, 2x - 1 ning qiymatini toping.",
     "options": ["7", "9", "11", "13"],
     "correctIndex": 1,
+    "points": 0.9,
     "explanation": "3x = 15 => x = 5. Demak, 2(5) - 1 = 9."
+  },
+  {
+    "type": "short_answer",
+    "prompt": "12 va 18 sonlarining EKUK ini yozing.",
+    "correctAnswer": "36",
+    "points": 2.6,
+    "explanation": "EKUK(12, 18) = 36."
   }
 ]`;
 
@@ -37,23 +61,41 @@ const SUBJECT_LABELS: Record<SubjectSlug, string> = {
   programming: "Dasturlash",
 };
 
+function formatShortTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("uz-UZ", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function AdminSatExamsTab() {
   const {
     olympiads,
     satExams,
     satAttempts,
     createSatExam,
+    toggleSatExamReveal,
     deleteSatExam,
     deleteSatAttempt,
   } = useAuth();
 
-  // Exam metadata
+  // Exam metadata & strict controls
   const [title, setTitle] = useState("");
   const [subjectSlug, setSubjectSlug] = useState<SubjectSlug>("mathematics");
   const [gradeCategory, setGradeCategory] = useState("5–11-sinflar");
   const [durationMinutes, setDurationMinutes] = useState(45);
   const [maxTabSwitches, setMaxTabSwitches] = useState(1);
   const [linkedOlympiadId, setLinkedOlympiadId] = useState("");
+  const [startsAtLocal, setStartsAtLocal] = useState("");
+  const [endsAtLocal, setEndsAtLocal] = useState("");
+  const [accessCode, setAccessCode] = useState("");
+  const [revealDelayMinutes, setRevealDelayMinutes] = useState(60);
+  const [shuffleQuestions, setShuffleQuestions] = useState(true);
+  const [requireApprovedMember, setRequireApprovedMember] = useState(true);
 
   // Questions queue
   const [questions, setQuestions] = useState<SatQuestion[]>([]);
@@ -63,12 +105,15 @@ export function AdminSatExamsTab() {
   const [showSample, setShowSample] = useState(false);
 
   // Single question manual add
+  const [qType, setQType] = useState<SatQuestionType>("mcq");
+  const [qPoints, setQPoints] = useState("1");
   const [qPrompt, setQPrompt] = useState("");
   const [optA, setOptA] = useState("");
   const [optB, setOptB] = useState("");
   const [optC, setOptC] = useState("");
   const [optD, setOptD] = useState("");
   const [correctIndex, setCorrectIndex] = useState(0);
+  const [qCorrectAnswer, setQCorrectAnswer] = useState("");
   const [qExplanation, setQExplanation] = useState("");
 
   // Feedback
@@ -89,39 +134,89 @@ export function AdminSatExamsTab() {
       const imported: SatQuestion[] = [];
       for (let i = 0; i < parsed.length; i++) {
         const item = parsed[i];
-        if (
-          !item ||
-          typeof item.prompt !== "string" ||
-          !Array.isArray(item.options) ||
-          item.options.length !== 4
-        ) {
-          setError(
-            `${i + 1}-savol formati noto'g'ri (prompt va 4 ta options bo'lishi shart).`
-          );
+        if (!item || typeof item.prompt !== "string" || !item.prompt.trim()) {
+          setError(`${i + 1}-savolda prompt matni yo'q.`);
           return;
         }
-        const ci = Number(item.correctIndex);
-        if (Number.isNaN(ci) || ci < 0 || ci > 3) {
-          setError(`${i + 1}-savolda correctIndex 0 dan 3 gacha bo'lishi kerak.`);
-          return;
+
+        const rawPts = item.points !== undefined ? Number(item.points) : 1;
+        const points = Number.isFinite(rawPts) && rawPts > 0 ? rawPts : 1;
+
+        const isShort =
+          item.type === "short_answer" ||
+          (!Array.isArray(item.options) && item.correctAnswer !== undefined);
+
+        if (isShort) {
+          const ans =
+            item.correctAnswer !== undefined && item.correctAnswer !== null
+              ? String(item.correctAnswer).trim()
+              : "";
+          if (!ans) {
+            setError(
+              `${i + 1}-yozma savolda correctAnswer ko'rsatilishi shart.`
+            );
+            return;
+          }
+          const acceptedAnswers = Array.isArray(item.acceptedAnswers)
+            ? item.acceptedAnswers
+                .map((x: unknown) => String(x).trim())
+                .filter(Boolean)
+            : undefined;
+          imported.push({
+            id: `q-${Date.now()}-${i}`,
+            type: "short_answer",
+            prompt: item.prompt.trim(),
+            correctAnswer: ans,
+            acceptedAnswers,
+            points,
+            explanation:
+              typeof item.explanation === "string"
+                ? item.explanation.trim()
+                : undefined,
+          });
+        } else {
+          if (!Array.isArray(item.options) || item.options.length !== 4) {
+            setError(
+              `${i + 1}-savol formati noto'g'ri (4 ta options yoki type: "short_answer" bo'lishi shart).`
+            );
+            return;
+          }
+          const ci = Number(item.correctIndex);
+          if (Number.isNaN(ci) || ci < 0 || ci > 3) {
+            setError(
+              `${i + 1}-savolda correctIndex 0 dan 3 gacha bo'lishi kerak.`
+            );
+            return;
+          }
+          imported.push({
+            id: `q-${Date.now()}-${i}`,
+            type: "mcq",
+            prompt: item.prompt.trim(),
+            options: [
+              String(item.options[0]),
+              String(item.options[1]),
+              String(item.options[2]),
+              String(item.options[3]),
+            ],
+            correctIndex: ci,
+            points,
+            explanation:
+              typeof item.explanation === "string"
+                ? item.explanation.trim()
+                : undefined,
+          });
         }
-        imported.push({
-          id: `q-${Date.now()}-${i}`,
-          prompt: item.prompt.trim(),
-          options: [
-            String(item.options[0]),
-            String(item.options[1]),
-            String(item.options[2]),
-            String(item.options[3]),
-          ],
-          correctIndex: ci,
-          explanation:
-            typeof item.explanation === "string" ? item.explanation.trim() : undefined,
-        });
       }
       setQuestions((prev) => [...prev, ...imported]);
       setJsonText("");
-      setSuccess(`${imported.length} ta savol ro'yxatga muvaffaqiyatli yuklandi!`);
+      const writtenCount = imported.filter((q) =>
+        isShortAnswerQuestion(q)
+      ).length;
+      setSuccess(
+        `${imported.length} ta savol yuklandi${
+          writtenCount > 0 ? ` (${writtenCount} tasi yozma)` : ""
+        }!`
+      );
     } catch {
       setError("JSON matnida sintaksis xatosi bor. Qayta tekshiring.");
     }
@@ -129,21 +224,45 @@ export function AdminSatExamsTab() {
 
   const handleAddSingleQuestion = () => {
     setError(null);
-    if (
-      !qPrompt.trim() ||
-      !optA.trim() ||
-      !optB.trim() ||
-      !optC.trim() ||
-      !optD.trim()
-    ) {
-      setError("Savol matni va barcha 4 ta (A, B, C, D) javobni to'ldiring.");
+    const parsedPts = Number(qPoints);
+    const points = Number.isFinite(parsedPts) && parsedPts > 0 ? parsedPts : 1;
+
+    if (!qPrompt.trim()) {
+      setError("Savol matnini kiriting.");
+      return;
+    }
+
+    if (qType === "short_answer") {
+      if (!qCorrectAnswer.trim()) {
+        setError("Yozma savol uchun to'g'ri javobni kiriting.");
+        return;
+      }
+      const nextQ: SatQuestion = {
+        id: `q-${Date.now()}-${questions.length}`,
+        type: "short_answer",
+        prompt: qPrompt.trim(),
+        correctAnswer: qCorrectAnswer.trim(),
+        points,
+        explanation: qExplanation.trim() || undefined,
+      };
+      setQuestions((prev) => [...prev, nextQ]);
+      setQPrompt("");
+      setQCorrectAnswer("");
+      setQExplanation("");
+      return;
+    }
+
+    if (!optA.trim() || !optB.trim() || !optC.trim() || !optD.trim()) {
+      setError("Barcha 4 ta (A, B, C, D) javobni to'ldiring.");
       return;
     }
     const nextQ: SatQuestion = {
       id: `q-${Date.now()}-${questions.length}`,
+      type: "mcq",
       prompt: qPrompt.trim(),
       options: [optA.trim(), optB.trim(), optC.trim(), optD.trim()],
       correctIndex,
+      points,
       explanation: qExplanation.trim() || undefined,
     };
     setQuestions((prev) => [...prev, nextQ]);
@@ -169,6 +288,15 @@ export function AdminSatExamsTab() {
       return;
     }
 
+    const startsIso = startsAtLocal
+      ? new Date(startsAtLocal).toISOString()
+      : null;
+    const endsIso = endsAtLocal ? new Date(endsAtLocal).toISOString() : null;
+    if (startsIso && endsIso && Date.parse(endsIso) <= Date.parse(startsIso)) {
+      setError("Tugash vaqti boshlanish vaqtidan keyin bo'lishi kerak.");
+      return;
+    }
+
     setSaving(true);
     const res = await createSatExam({
       title,
@@ -177,6 +305,13 @@ export function AdminSatExamsTab() {
       durationMinutes,
       maxTabSwitches,
       linkedOlympiadId: linkedOlympiadId || null,
+      startsAt: startsIso,
+      endsAt: endsIso,
+      accessCode: accessCode.trim() || null,
+      revealAnswers: false,
+      revealDelayMinutes: Math.max(0, revealDelayMinutes),
+      shuffleQuestions,
+      requireApprovedMember,
       questions,
     });
     setSaving(false);
@@ -188,29 +323,97 @@ export function AdminSatExamsTab() {
 
     setTitle("");
     setLinkedOlympiadId("");
+    setStartsAtLocal("");
+    setEndsAtLocal("");
+    setAccessCode("");
     setQuestions([]);
-    setSuccess("Yangi onlayn test muvaffaqiyatli yaratildi va saytga chiqarildi!");
+    setSuccess(
+      "Yangi qattiq rejimli onlayn test yaratildi! Yechimlar avtomatik yopiq turadi."
+    );
   };
 
-  const examTitleMap = new Map(satExams.map((e) => [e.id, e.title]));
-  const sortedAttempts = [...satAttempts].sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    return a.timeSpentSeconds - b.timeSpentSeconds;
-  });
+  const examMap = new Map(satExams.map((e) => [e.id, e]));
+  const totalQueuedPoints = questions.reduce(
+    (sum, q) => sum + getQuestionPoints(q),
+    0
+  );
+
+  const rankedAttempts = satAttempts
+    .map((att) => ({
+      att,
+      evalRes: evaluateAttempt(examMap.get(att.examId), att),
+    }))
+    .sort((a, b) => {
+      if (b.evalRes.earnedPoints !== a.evalRes.earnedPoints) {
+        return b.evalRes.earnedPoints - a.evalRes.earnedPoints;
+      }
+      return a.att.timeSpentSeconds - b.att.timeSpentSeconds;
+    });
+
+  const anticheatBlocked = rankedAttempts.filter(
+    ({ att }) => att.terminatedByAnticheat
+  );
 
   return (
     <div className="space-y-6">
-      {/* Create SAT Exam Card */}
+      {/* Priority Banner: Anti-Cheat Blocked Students waiting for Admin re-allow */}
+      {anticheatBlocked.length > 0 && (
+        <div className="rounded-3xl border border-red-300 bg-red-50/80 p-5 shadow-academic dark:border-red-500/40 dark:bg-red-950/35">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-5 w-5 text-red-600 dark:text-red-400" />
+            <h3 className="font-display text-base font-extrabold text-red-900 dark:text-red-100">
+              Anti-Cheat bilan to&apos;xtatilganlar ({anticheatBlocked.length})
+            </h3>
+          </div>
+          <p className="mt-1 text-xs text-red-800/85 dark:text-red-200/80">
+            Agar o&apos;quvchi boshqa oynaga bilmasdan o&apos;tib ketgan bo&apos;lsa,
+            &quot;Qayta ruxsat berish&quot; tugmasini bosing — u sahifani yangilab
+            qaytadan ishlay oladi.
+          </p>
+          <div className="mt-3 space-y-2">
+            {anticheatBlocked.map(({ att }) => (
+              <div
+                key={att.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-white p-3.5 dark:border-red-500/30 dark:bg-[#101B32]"
+              >
+                <div>
+                  <p className="text-sm font-bold text-nova-navy dark:text-white">
+                    {att.studentName}{" "}
+                    <span className="font-normal text-nova-navy/60 dark:text-white/60">
+                      ({att.studentGrade}-sinf)
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-red-600 dark:text-red-300">
+                    {examMap.get(att.examId)?.title || "Test"} ·{" "}
+                    {att.tabSwitches} marta chiqqan · {att.submittedAt}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void deleteSatAttempt(att.id)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Qayta ruxsat berish
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Create Online Exam Card */}
       <form
         onSubmit={handleCreateExam}
         className="space-y-5 rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32]"
       >
         <div>
           <h2 className="font-display text-lg font-extrabold text-nova-navy dark:text-white">
-            Yangi Onlayn Test yaratish
+            Yangi Onlayn Test yaratish (Qattiq Olimpiada Rejimi)
           </h2>
           <p className="mt-0.5 text-xs text-nova-navy/60 dark:text-white/60">
-            Savollarni JSON orqali bir zumda yuklang yoki qo&apos;lda qo&apos;shing.
+            Vaqt oynasi, PIN kod, aralashtirish va 1 soatdan keyin yechimlarni
+            ochish himoyalari bilan.
           </p>
         </div>
 
@@ -235,7 +438,7 @@ export function AdminSatExamsTab() {
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Masalan: NOVA Matematika Saralash #1"
+              placeholder="Masalan: NOVA Matematika 6-sinf #1"
               className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3.5 py-2.5 text-sm text-nova-navy outline-none focus:border-nova-blue dark:border-white/15 dark:bg-white/5 dark:text-white"
             />
           </div>
@@ -264,14 +467,14 @@ export function AdminSatExamsTab() {
               type="text"
               value={gradeCategory}
               onChange={(e) => setGradeCategory(e.target.value)}
-              placeholder="5–11-sinflar"
+              placeholder="6-sinf"
               className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3.5 py-2.5 text-sm text-nova-navy outline-none dark:border-white/15 dark:bg-white/5 dark:text-white"
             />
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
-              Vaqt (daqiqa)
+              Davomiyligi (daqiqa)
             </label>
             <input
               type="number"
@@ -283,27 +486,77 @@ export function AdminSatExamsTab() {
             />
           </div>
 
-          <div className="sm:col-span-2">
+          <div>
             <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
-              Anti-Cheat rejimi (boshqa saytga o&apos;tganda)
+              Boshlanish vaqti (ixtiyoriy)
+            </label>
+            <input
+              type="datetime-local"
+              value={startsAtLocal}
+              onChange={(e) => setStartsAtLocal(e.target.value)}
+              className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3 py-2.5 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
+              Tugash vaqti (ixtiyoriy)
+            </label>
+            <input
+              type="datetime-local"
+              value={endsAtLocal}
+              onChange={(e) => setEndsAtLocal(e.target.value)}
+              className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3 py-2.5 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
+              Kirish kodi — PIN (ixtiyoriy)
+            </label>
+            <input
+              type="text"
+              value={accessCode}
+              onChange={(e) => setAccessCode(e.target.value)}
+              placeholder="Masalan: NOVA26"
+              className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3.5 py-2.5 font-mono text-sm uppercase text-nova-navy outline-none dark:border-white/15 dark:bg-white/5 dark:text-white"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
+              Yechimlarni ochish kechikishi (daq)
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={1440}
+              value={revealDelayMinutes}
+              onChange={(e) => setRevealDelayMinutes(Number(e.target.value))}
+              className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3.5 py-2.5 text-sm text-nova-navy outline-none dark:border-white/15 dark:bg-white/5 dark:text-white"
+            />
+            <p className="mt-0.5 text-[10px] text-nova-navy/55 dark:text-white/55">
+              60 = imtihon tugagach 1 soatdan keyin ochiladi
+            </p>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
+              Anti-Cheat rejimi
             </label>
             <select
               value={maxTabSwitches}
               onChange={(e) => setMaxTabSwitches(Number(e.target.value))}
-              className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3.5 py-2.5 text-sm text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+              className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3 py-2.5 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
             >
-              <option value={1}>
-                Qattiq rejim — 1 marta chiqsa darhol avtomatik yakunlanadi
-              </option>
-              <option value={2}>
-                Ogohlantirish rejimi — 1-martasida ogohlantirish, 2-martada yakunlanadi
-              </option>
+              <option value={1}>Qattiq — 1 marta chiqsa to&apos;xtaydi</option>
+              <option value={2}>Ogohlantirish — 2-martada to&apos;xtaydi</option>
             </select>
           </div>
 
           <div className="sm:col-span-2 lg:col-span-3">
             <label className="mb-1 block text-xs font-semibold text-nova-navy dark:text-white">
-              Kimlar qatnasha oladi? (Olimpiadaga bog&apos;lash)
+              Olimpiadaga bog&apos;lash (Ro&apos;yxatdan o&apos;tganlar qulfi)
             </label>
             <select
               value={linkedOlympiadId}
@@ -311,7 +564,7 @@ export function AdminSatExamsTab() {
               className="w-full rounded-xl border border-nova-navy/15 bg-[#F5F6FA] px-3.5 py-2.5 text-sm text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
             >
               <option value="">
-                Barcha o&apos;quvchilarga ochiq (ro&apos;yxatdan o&apos;tish shart emas)
+                Olimpiadaga bog&apos;lanmagan (boshqa qulflar amal qiladi)
               </option>
               {olympiads.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -320,6 +573,28 @@ export function AdminSatExamsTab() {
               ))}
             </select>
           </div>
+
+          <div className="flex flex-wrap gap-4 sm:col-span-2 lg:col-span-3">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-nova-navy dark:text-white">
+              <input
+                type="checkbox"
+                checked={shuffleQuestions}
+                onChange={(e) => setShuffleQuestions(e.target.checked)}
+                className="h-4 w-4 rounded accent-nova-blue"
+              />
+              Savol va variantlarni aralashtirish (Shuffle)
+            </label>
+
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-nova-navy dark:text-white">
+              <input
+                type="checkbox"
+                checked={requireApprovedMember}
+                onChange={(e) => setRequireApprovedMember(e.target.checked)}
+                className="h-4 w-4 rounded accent-nova-blue"
+              />
+              Faqat tasdiqlangan NOVA a&apos;zolari (soxta 2-akkauntdan himoya)
+            </label>
+          </div>
         </div>
 
         {/* Fast JSON Import */}
@@ -327,7 +602,7 @@ export function AdminSatExamsTab() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-nova-navy dark:text-nova-gold">
               <FileJson className="h-4 w-4" />
-              Tezkor JSON yuklash (ko&apos;p savolni 1 marta nusxalab joylash)
+              Tezkor JSON yuklash (test + yozma savollar + ballar)
             </span>
             <button
               type="button"
@@ -348,7 +623,7 @@ export function AdminSatExamsTab() {
             rows={4}
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
-            placeholder='[{"prompt":"Savol...","options":["A","B","C","D"],"correctIndex":0}]'
+            placeholder='[{"prompt":"...","options":["A","B","C","D"],"correctIndex":0,"points":0.9}, {"type":"short_answer","prompt":"...","correctAnswer":"42","points":2.6}]'
             className="mt-2.5 w-full rounded-xl border border-nova-navy/15 bg-white p-3 font-mono text-xs text-nova-navy outline-none focus:border-nova-blue dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
           />
 
@@ -364,9 +639,35 @@ export function AdminSatExamsTab() {
 
         {/* Manual Single Question Add */}
         <div className="space-y-3 rounded-2xl border border-nova-navy/10 bg-[#F5F6FA] p-4 dark:border-white/10 dark:bg-white/[0.03]">
-          <p className="text-xs font-bold text-nova-navy dark:text-white">
-            Yoki qo&apos;lda bitta savol qo&apos;shish
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold text-nova-navy dark:text-white">
+              Yoki qo&apos;lda bitta savol qo&apos;shish
+            </p>
+            <div className="flex items-center gap-2">
+              <select
+                value={qType}
+                onChange={(e) => setQType(e.target.value as SatQuestionType)}
+                className="rounded-lg border border-nova-navy/15 bg-white px-2.5 py-1 text-xs font-bold text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+              >
+                <option value="mcq">Test (A/B/C/D)</option>
+                <option value="short_answer">Yozma (ochiq javob)</option>
+              </select>
+              <input
+                type="number"
+                step="0.1"
+                min="0.1"
+                value={qPoints}
+                onChange={(e) => setQPoints(e.target.value)}
+                placeholder="Ball"
+                title="Savol bali"
+                className="w-20 rounded-lg border border-nova-navy/15 bg-white px-2.5 py-1 font-mono text-xs font-bold text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+              />
+              <span className="text-[11px] font-semibold text-nova-navy/60 dark:text-white/60">
+                ball
+              </span>
+            </div>
+          </div>
+
           <textarea
             rows={2}
             value={qPrompt}
@@ -374,55 +675,78 @@ export function AdminSatExamsTab() {
             placeholder="Savol matnini yozing..."
             className="w-full rounded-xl border border-nova-navy/15 bg-white px-3.5 py-2 text-sm text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
           />
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <input
-              type="text"
-              value={optA}
-              onChange={(e) => setOptA(e.target.value)}
-              placeholder="A varianti"
-              className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
-            />
-            <input
-              type="text"
-              value={optB}
-              onChange={(e) => setOptB(e.target.value)}
-              placeholder="B varianti"
-              className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
-            />
-            <input
-              type="text"
-              value={optC}
-              onChange={(e) => setOptC(e.target.value)}
-              placeholder="C varianti"
-              className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
-            />
-            <input
-              type="text"
-              value={optD}
-              onChange={(e) => setOptD(e.target.value)}
-              placeholder="D varianti"
-              className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <select
-              value={correctIndex}
-              onChange={(e) => setCorrectIndex(Number(e.target.value))}
-              className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs font-bold text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
-            >
-              <option value={0}>To&apos;g&apos;ri javob: A</option>
-              <option value={1}>To&apos;g&apos;ri javob: B</option>
-              <option value={2}>To&apos;g&apos;ri javob: C</option>
-              <option value={3}>To&apos;g&apos;ri javob: D</option>
-            </select>
-            <input
-              type="text"
-              value={qExplanation}
-              onChange={(e) => setQExplanation(e.target.value)}
-              placeholder="Qisqa izoh (ixtiyoriy)"
-              className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
-            />
-          </div>
+
+          {qType === "short_answer" ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                value={qCorrectAnswer}
+                onChange={(e) => setQCorrectAnswer(e.target.value)}
+                placeholder="To'g'ri javob (masalan: 42 yoki 3.5|7/2)"
+                className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 font-mono text-xs font-bold text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+              />
+              <input
+                type="text"
+                value={qExplanation}
+                onChange={(e) => setQExplanation(e.target.value)}
+                placeholder="Qisqa izoh (ixtiyoriy)"
+                className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+              />
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={optA}
+                  onChange={(e) => setOptA(e.target.value)}
+                  placeholder="A varianti"
+                  className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+                />
+                <input
+                  type="text"
+                  value={optB}
+                  onChange={(e) => setOptB(e.target.value)}
+                  placeholder="B varianti"
+                  className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+                />
+                <input
+                  type="text"
+                  value={optC}
+                  onChange={(e) => setOptC(e.target.value)}
+                  placeholder="C varianti"
+                  className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+                />
+                <input
+                  type="text"
+                  value={optD}
+                  onChange={(e) => setOptD(e.target.value)}
+                  placeholder="D varianti"
+                  className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <select
+                  value={correctIndex}
+                  onChange={(e) => setCorrectIndex(Number(e.target.value))}
+                  className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs font-bold text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+                >
+                  <option value={0}>To&apos;g&apos;ri javob: A</option>
+                  <option value={1}>To&apos;g&apos;ri javob: B</option>
+                  <option value={2}>To&apos;g&apos;ri javob: C</option>
+                  <option value={3}>To&apos;g&apos;ri javob: D</option>
+                </select>
+                <input
+                  type="text"
+                  value={qExplanation}
+                  onChange={(e) => setQExplanation(e.target.value)}
+                  placeholder="Qisqa izoh (ixtiyoriy)"
+                  className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+                />
+              </div>
+            </>
+          )}
+
           <button
             type="button"
             onClick={handleAddSingleQuestion}
@@ -436,36 +760,65 @@ export function AdminSatExamsTab() {
         {/* Queued Questions Preview */}
         {questions.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-bold text-nova-navy dark:text-white">
-              Qo&apos;shilgan savollar ({questions.length} ta):
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold text-nova-navy dark:text-white">
+                Qo&apos;shilgan savollar ({questions.length} ta · Jami{" "}
+                {formatPoints(totalQueuedPoints)} ball):
+              </p>
+              <button
+                type="button"
+                onClick={() => setQuestions([])}
+                className="text-[11px] font-bold text-red-500 hover:underline"
+              >
+                Hammasini tozalash
+              </button>
+            </div>
             <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
-              {questions.map((q, idx) => (
-                <div
-                  key={q.id}
-                  className="flex items-start justify-between gap-3 rounded-xl border border-nova-navy/10 bg-[#F5F6FA] px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/[0.04]"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold text-nova-navy dark:text-white">
-                      {idx + 1}. {q.prompt}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-300">
-                      To&apos;g&apos;ri: {["A", "B", "C", "D"][q.correctIndex]} —{" "}
-                      {q.options[q.correctIndex]}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setQuestions((prev) => prev.filter((item) => item.id !== q.id))
-                    }
-                    className="shrink-0 text-red-500 hover:text-red-700"
-                    aria-label="O'chirish"
+              {questions.map((q, idx) => {
+                const isWritten = isShortAnswerQuestion(q);
+                const pts = getQuestionPoints(q);
+                return (
+                  <div
+                    key={q.id}
+                    className="flex items-start justify-between gap-3 rounded-xl border border-nova-navy/10 bg-[#F5F6FA] px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/[0.04]"
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
+                    <div className="min-w-0">
+                      <span className="font-semibold text-nova-navy dark:text-white">
+                        {idx + 1}. {q.prompt}
+                      </span>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                        {isWritten ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-nova-blue/10 px-2 py-0.5 font-bold text-nova-blue dark:bg-nova-gold/15 dark:text-nova-gold">
+                            <PenLine className="h-3 w-3" />
+                            Yozma: {q.correctAnswer}
+                          </span>
+                        ) : (
+                          <span className="text-emerald-700 dark:text-emerald-300">
+                            To&apos;g&apos;ri:{" "}
+                            {["A", "B", "C", "D"][q.correctIndex ?? 0]} —{" "}
+                            {q.options?.[q.correctIndex ?? 0]}
+                          </span>
+                        )}
+                        <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-nova-navy/70 dark:bg-white/10 dark:text-white/75">
+                          {formatPoints(pts)} ball
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQuestions((prev) =>
+                          prev.filter((item) => item.id !== q.id)
+                        )
+                      }
+                      className="shrink-0 text-red-500 hover:text-red-700"
+                      aria-label="O'chirish"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -482,7 +835,7 @@ export function AdminSatExamsTab() {
         </button>
       </form>
 
-      {/* Active SAT Exams List */}
+      {/* Active Online Exams List */}
       <div className="rounded-3xl border border-nova-navy/[0.08] bg-white p-6 shadow-academic dark:border-white/10 dark:bg-[#101B32]">
         <h3 className="font-display text-base font-extrabold text-nova-navy dark:text-white">
           Faol onlayn testlar ({satExams.length})
@@ -493,60 +846,116 @@ export function AdminSatExamsTab() {
           </p>
         ) : (
           <div className="mt-4 space-y-3">
-            {satExams.map((exam) => (
-              <div
-                key={exam.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-nova-navy/10 bg-[#F5F6FA] p-4 dark:border-white/10 dark:bg-white/[0.04]"
-              >
-                <div>
-                  <p className="font-display text-sm font-extrabold text-nova-navy dark:text-white">
-                    {exam.title}
-                  </p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-nova-navy/65 dark:text-white/65">
-                    <span>{SUBJECT_LABELS[exam.subjectSlug]}</span>
-                    <span>·</span>
-                    <span>{exam.questions.length} savol</span>
-                    <span>·</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {exam.durationMinutes} daq
-                    </span>
-                    <span>·</span>
-                    <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
-                      <ShieldCheck className="h-3 w-3" />
-                      Anti-Cheat ({exam.maxTabSwitches}x)
-                    </span>
-                    {exam.linkedOlympiadId && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-nova-gold">
-                          <Lock className="h-3 w-3" />
-                          Faqat ro&apos;yxatdan o&apos;tganlar
+            {satExams.map((exam) => {
+              const writtenCnt = exam.questions.filter((q) =>
+                isShortAnswerQuestion(q)
+              ).length;
+              const rev = getAnswerRevealStatus(exam, Date.now());
+              return (
+                <div
+                  key={exam.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-nova-navy/10 bg-[#F5F6FA] p-4 dark:border-white/10 dark:bg-white/[0.04]"
+                >
+                  <div className="space-y-1">
+                    <p className="font-display text-sm font-extrabold text-nova-navy dark:text-white">
+                      {exam.title}
+                    </p>
+                    <p className="flex flex-wrap items-center gap-2 text-xs text-nova-navy/65 dark:text-white/65">
+                      <span>{SUBJECT_LABELS[exam.subjectSlug]}</span>
+                      <span>·</span>
+                      <span>
+                        {exam.questions.length} savol
+                        {writtenCnt > 0 ? ` (${writtenCnt} yozma)` : ""}
+                      </span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {exam.durationMinutes} daq
+                      </span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
+                        <ShieldCheck className="h-3 w-3" />
+                        Anti-Cheat ({exam.maxTabSwitches}x)
+                      </span>
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                      {exam.startsAt && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-nova-navy/75 dark:bg-white/10 dark:text-white/75">
+                          <CalendarClock className="h-3 w-3" />
+                          {formatShortTime(exam.startsAt)}
+                          {exam.endsAt ? ` — ${formatShortTime(exam.endsAt)}` : ""}
                         </span>
-                      </>
-                    )}
-                  </p>
-                </div>
+                      )}
+                      {exam.accessCode && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-nova-blue/10 px-2 py-0.5 font-mono text-nova-blue dark:bg-nova-gold/15 dark:text-nova-gold">
+                          <KeyRound className="h-3 w-3" />
+                          PIN: {exam.accessCode}
+                        </span>
+                      )}
+                      {exam.shuffleQuestions && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-nova-navy/70 dark:bg-white/10 dark:text-white/70">
+                          <Shuffle className="h-3 w-3" />
+                          Shuffle
+                        </span>
+                      )}
+                      {exam.requireApprovedMember && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-950/50 dark:text-nova-gold">
+                          <UserCheck className="h-3 w-3" />
+                          Tasdiqlangan a&apos;zolar
+                        </span>
+                      )}
+                      {exam.linkedOlympiadId && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-950/50 dark:text-nova-gold">
+                          <Lock className="h-3 w-3" />
+                          Ro&apos;yxatdan o&apos;tganlar
+                        </span>
+                      )}
+                    </div>
+                  </div>
 
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`/exams/${exam.id}`}
-                    className="inline-flex items-center gap-1 rounded-full bg-nova-blue px-3.5 py-1.5 text-xs font-bold text-white dark:bg-nova-gold dark:text-nova-navy"
-                  >
-                    Ochish
-                    <ExternalLink className="h-3 w-3" />
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => void deleteSatExam(exam.id)}
-                    className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 dark:border-red-500/30 dark:bg-red-950/40 dark:text-red-300"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    O&apos;chirish
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void toggleSatExamReveal(exam.id, !exam.revealAnswers)
+                      }
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                        rev.revealed
+                          ? "border border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          : "border border-nova-navy/15 bg-white text-nova-navy dark:border-white/15 dark:bg-white/10 dark:text-white"
+                      }`}
+                    >
+                      {rev.revealed ? (
+                        <>
+                          <Eye className="h-3.5 w-3.5" />
+                          Yechimlar ochiq
+                        </>
+                      ) : (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5" />
+                          Yechimlarni ochish
+                        </>
+                      )}
+                    </button>
+                    <Link
+                      href={`/exams/${exam.id}`}
+                      className="inline-flex items-center gap-1 rounded-full bg-nova-blue px-3.5 py-1.5 text-xs font-bold text-white dark:bg-nova-gold dark:text-nova-navy"
+                    >
+                      Ochish
+                      <ExternalLink className="h-3 w-3" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => void deleteSatExam(exam.id)}
+                      className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 dark:border-red-500/30 dark:bg-red-950/40 dark:text-red-300"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      O&apos;chirish
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -556,73 +965,82 @@ export function AdminSatExamsTab() {
         <div className="flex items-center gap-2">
           <Trophy className="h-5 w-5 text-nova-gold" />
           <h3 className="font-display text-base font-extrabold text-nova-navy dark:text-white">
-            Natijalar va Anti-Cheat reytingi ({sortedAttempts.length})
+            Natijalar va Anti-Cheat reytingi ({rankedAttempts.length})
           </h3>
         </div>
 
-        {sortedAttempts.length === 0 ? (
+        {rankedAttempts.length === 0 ? (
           <p className="mt-2 text-xs text-nova-navy/60 dark:text-white/60">
             Hali birorta o&apos;quvchi test topshirmagan.
           </p>
         ) : (
           <div className="mt-4 space-y-2.5">
-            {sortedAttempts.map((att, idx) => {
-              const pct =
-                att.totalQuestions > 0
-                  ? Math.round((att.score / att.totalQuestions) * 100)
-                  : 0;
-              return (
-                <div
-                  key={att.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-nova-navy/10 bg-[#F5F6FA] p-3.5 dark:border-white/10 dark:bg-white/[0.04]"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-extrabold text-nova-blue dark:text-nova-gold">
-                        #{idx + 1}
+            {rankedAttempts.map(({ att, evalRes }, idx) => (
+              <div
+                key={att.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-nova-navy/10 bg-[#F5F6FA] p-3.5 dark:border-white/10 dark:bg-white/[0.04]"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-extrabold text-nova-blue dark:text-nova-gold">
+                      #{idx + 1}
+                    </span>
+                    <span className="text-sm font-bold text-nova-navy dark:text-white">
+                      {att.studentName}
+                    </span>
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-nova-navy/70 dark:bg-white/10 dark:text-white/70">
+                      {att.studentGrade}-sinf
+                    </span>
+                    {att.terminatedByAnticheat && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                        <ShieldAlert className="h-3 w-3" />
+                        Anti-Cheat ({att.tabSwitches}x)
                       </span>
-                      <span className="text-sm font-bold text-nova-navy dark:text-white">
-                        {att.studentName}
-                      </span>
-                      <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-nova-navy/70 dark:bg-white/10 dark:text-white/70">
-                        {att.studentGrade}-sinf
-                      </span>
-                      {att.terminatedByAnticheat && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
-                          <ShieldAlert className="h-3 w-3" />
-                          Anti-Cheat ({att.tabSwitches}x)
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-nova-navy/60 dark:text-white/60">
-                      {examTitleMap.get(att.examId) || "Test"} ·{" "}
-                      {Math.floor(att.timeSpentSeconds / 60)} daq{" "}
-                      {att.timeSpentSeconds % 60} son · {att.submittedAt}
-                    </p>
+                    )}
                   </div>
-
-                  <div className="flex items-center gap-3">
-                    <div className="text-right">
-                      <p className="font-mono text-sm font-extrabold text-nova-navy dark:text-nova-gold">
-                        {att.score}/{att.totalQuestions}
-                      </p>
-                      <p className="text-[11px] font-semibold text-nova-navy/60 dark:text-white/60">
-                        {pct}%
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      title="Qayta topshirishga ruxsat berish (natijani o'chirish)"
-                      onClick={() => void deleteSatAttempt(att.id)}
-                      className="inline-flex items-center gap-1 rounded-full border border-nova-navy/15 bg-white px-3 py-1.5 text-[11px] font-bold text-nova-navy/75 hover:border-red-300 hover:text-red-600 dark:border-white/15 dark:bg-white/10 dark:text-white/75"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      Qayta ruxsat
-                    </button>
-                  </div>
+                  <p className="mt-0.5 text-[11px] text-nova-navy/60 dark:text-white/60">
+                    {examMap.get(att.examId)?.title || "Test"} ·{" "}
+                    {Math.floor(att.timeSpentSeconds / 60)} daq{" "}
+                    {att.timeSpentSeconds % 60} son · {att.submittedAt}
+                  </p>
                 </div>
-              );
-            })}
+
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    {evalRes.hasWeightedPoints ? (
+                      <>
+                        <p className="font-mono text-sm font-extrabold text-nova-navy dark:text-nova-gold">
+                          {formatPoints(evalRes.earnedPoints)}/
+                          {formatPoints(evalRes.maxPoints)} ball
+                        </p>
+                        <p className="text-[11px] font-semibold text-nova-navy/60 dark:text-white/60">
+                          {evalRes.correctCount}/{evalRes.totalQuestions} ·{" "}
+                          {evalRes.percentage}%
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-mono text-sm font-extrabold text-nova-navy dark:text-nova-gold">
+                          {evalRes.correctCount}/{evalRes.totalQuestions}
+                        </p>
+                        <p className="text-[11px] font-semibold text-nova-navy/60 dark:text-white/60">
+                          {evalRes.percentage}%
+                        </p>
+                      </>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    title="Qayta topshirishga ruxsat berish (natijani o'chirish)"
+                    onClick={() => void deleteSatAttempt(att.id)}
+                    className="inline-flex items-center gap-1 rounded-full border border-nova-navy/15 bg-white px-3 py-1.5 text-[11px] font-bold text-nova-navy/75 hover:border-red-300 hover:text-red-600 dark:border-white/15 dark:bg-white/10 dark:text-white/75"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Qayta ruxsat
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
