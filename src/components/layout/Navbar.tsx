@@ -1,202 +1,93 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ChevronDown,
   Menu,
   Moon,
+  Sparkles,
   Sun,
   X,
+  ArrowRight,
   ArrowUpRight,
 } from "lucide-react";
 import { NovaLogo } from "@/components/ui/NovaLogo";
-import { Button } from "@/components/ui/Button";
+import { SubjectSticker } from "@/components/ui/SubjectSticker";
 import { useTheme } from "./ThemeProvider";
 import { PRIMARY_NAV, SUBJECT_LINKS } from "@/data/navigation";
+import type { SubjectSlug } from "@/types";
+
+function getSlugFromHref(href: string): SubjectSlug {
+  if (href.includes("physics")) return "physics";
+  if (href.includes("english")) return "english";
+  if (href.includes("programming")) return "programming";
+  return "mathematics";
+}
 
 export function Navbar() {
   const pathname = usePathname();
-  const { theme, toggleTheme, mounted } = useTheme();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [departmentsOpen, setDepartmentsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const { theme, toggleTheme, effectsEnabled, toggleEffects, mounted } = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    setMobileOpen(false);
-    setDepartmentsOpen(false);
+    setMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setDepartmentsOpen(false);
-      }
-    };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setDepartmentsOpen(false);
-        setMobileOpen(false);
+        setMenuOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
     window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const isDepartmentActive =
-    pathname === "/departments" || pathname.startsWith("/subjects");
-
-  const linkClass = (active: boolean) =>
-    `whitespace-nowrap px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors nova-focus-ring ${
-      active
-        ? "text-nova-blue dark:text-nova-gold bg-nova-blue/10 dark:bg-nova-gold/12"
-        : "text-nova-navy/80 dark:text-nova-white/80 hover:text-nova-navy dark:hover:text-white hover:bg-nova-navy/5 dark:hover:bg-white/6"
-    }`;
-
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-nova-navy/10 dark:border-white/10 bg-nova-white/85 dark:bg-nova-navy-deep/85 backdrop-blur-xl">
-      <div className="nova-container flex h-16 sm:h-20 items-center justify-between gap-3">
+    <header className="sticky top-0 z-40 w-full border-b border-nova-navy/[0.07] bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#0B1324]/82">
+      <div className="nova-container flex h-16 items-center justify-between gap-3 sm:h-[72px]">
         <Link
           href="/"
-          className="nova-focus-ring rounded-xl shrink-0"
+          className="nova-focus-ring shrink-0 rounded-xl"
           aria-label="NOVA Science & Olympiad Society Home"
         >
           <NovaLogo showSubtitle size="sm" />
         </Link>
 
-        {/* Desktop Navigation — single-line, zero wrapping */}
-        <nav
-          aria-label="Primary Navigation"
-          className="hidden xl:flex items-center gap-0.5"
-        >
-          <Link href="/" className={linkClass(pathname === "/")}>
-            Home
-          </Link>
-          <Link href="/about" className={linkClass(pathname === "/about")}>
-            About
-          </Link>
-          <Link
-            href="/leadership"
-            className={linkClass(pathname === "/leadership")}
-          >
-            Leadership
-          </Link>
-
-          {/* Departments Dropdown */}
-          <div className="relative" ref={dropdownRef}>
-            <button
-              type="button"
-              onClick={() => setDepartmentsOpen((prev) => !prev)}
-              aria-expanded={departmentsOpen}
-              aria-haspopup="menu"
-              className={`inline-flex items-center gap-1 ${linkClass(
-                isDepartmentActive
-              )}`}
-            >
-              <span>Departments</span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                  departmentsOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-
-            <AnimatePresence>
-              {departmentsOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                  transition={{ duration: 0.16 }}
-                  role="menu"
-                  className="absolute left-0 mt-2 w-80 rounded-2xl border border-nova-navy/12 dark:border-white/15 bg-white dark:bg-nova-dark-surface p-2 shadow-academic-lg"
-                >
-                  <Link
-                    href="/departments"
-                    role="menuitem"
-                    className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-nova-blue dark:text-nova-gold hover:bg-nova-navy/5 dark:hover:bg-white/5 transition-colors"
-                  >
-                    <span>All Academic Departments</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
-                  <div className="my-1 border-t border-nova-navy/8 dark:border-white/10" />
-                  {SUBJECT_LINKS.map((item) => {
-                    const active = pathname === item.href;
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        role="menuitem"
-                        className={`group flex items-start justify-between gap-3 rounded-xl px-3.5 py-2.5 transition-colors nova-focus-ring ${
-                          active
-                            ? "bg-nova-blue/10 dark:bg-nova-gold/15"
-                            : "hover:bg-nova-navy/5 dark:hover:bg-white/5"
-                        }`}
-                      >
-                        <div>
-                          <div className="text-sm font-semibold text-nova-navy dark:text-nova-white group-hover:text-nova-blue dark:group-hover:text-nova-gold">
-                            {item.label}
-                          </div>
-                          {item.description && (
-                            <p className="mt-0.5 text-xs text-nova-navy/65 dark:text-nova-white/65 leading-snug">
-                              {item.description}
-                            </p>
-                          )}
-                        </div>
-                        <ArrowUpRight className="h-4 w-4 shrink-0 mt-0.5 text-nova-navy/40 dark:text-white/40 group-hover:text-nova-blue dark:group-hover:text-nova-gold transition-colors" />
-                      </Link>
-                    );
-                  })}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          <Link
-            href="/olympiads"
-            className={linkClass(pathname === "/olympiads")}
-          >
-            Olympiads
-          </Link>
-          <Link
-            href="/research"
-            className={linkClass(pathname === "/research")}
-          >
-            Research
-          </Link>
-          <Link href="/events" className={linkClass(pathname === "/events")}>
-            Events
-          </Link>
-
-          <Link href="/contact" className={linkClass(pathname === "/contact")}>
-            Contact
-          </Link>
-        </nav>
-
-        {/* Right Actions */}
+        {/* Minimalist Right Controls — clean airy header */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="hidden sm:block">
-            <Button href="/membership" variant="gold" size="sm">
-              Membership
-            </Button>
-          </div>
+          {/* Motion / Visual Effects Toggle */}
+          <button
+            type="button"
+            onClick={toggleEffects}
+            aria-pressed={effectsEnabled}
+            title={
+              effectsEnabled
+                ? "Visual effects enabled (click to reduce)"
+                : "Reduced effects mode (click to enable)"
+            }
+            aria-label={
+              effectsEnabled ? "Disable motion effects" : "Enable motion effects"
+            }
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors nova-focus-ring ${
+              effectsEnabled
+                ? "border-nova-gold/45 bg-nova-gold/12 text-nova-navy dark:border-nova-gold/40 dark:bg-nova-gold/15 dark:text-nova-gold"
+                : "border-nova-navy/12 bg-white/75 text-nova-navy/50 dark:border-white/15 dark:bg-white/5 dark:text-white/45"
+            }`}
+          >
+            <Sparkles className="h-4 w-4" />
+          </button>
 
+          {/* Light / Dark Theme Toggle */}
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={
               theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"
             }
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-nova-navy/12 dark:border-white/15 bg-white/70 dark:bg-white/5 text-nova-navy dark:text-nova-gold hover:border-nova-blue dark:hover:border-nova-gold transition-colors nova-focus-ring"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-nova-navy/12 bg-white/75 text-nova-navy hover:border-nova-blue/40 hover:text-nova-blue transition-colors dark:border-white/15 dark:bg-white/5 dark:text-nova-gold dark:hover:border-nova-gold/50 nova-focus-ring"
           >
             {mounted ? (
               theme === "dark" ? (
@@ -205,78 +96,119 @@ export function Navbar() {
                 <Moon className="h-4 w-4" />
               )
             ) : (
-              <Sun className="h-4 w-4 opacity-50" />
+              <Moon className="h-4 w-4 opacity-50" />
             )}
           </button>
 
+          {/* Primary Academic Blue Pill CTA */}
+          <Link
+            href="/membership"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-nova-blue px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-nova-navy dark:bg-nova-gold dark:text-nova-navy dark:hover:bg-nova-gold-soft nova-focus-ring"
+          >
+            <span>Join NOVA</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+
+          {/* Full Directory Menu Trigger */}
           <button
             type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-expanded={mobileOpen}
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            className="xl:hidden inline-flex h-9 w-9 items-center justify-center rounded-xl border border-nova-navy/12 dark:border-white/15 bg-white/70 dark:bg-white/5 text-nova-navy dark:text-nova-white hover:border-nova-blue dark:hover:border-nova-gold transition-colors nova-focus-ring"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-nova-navy/12 bg-white/75 px-3 text-xs font-semibold text-nova-navy hover:border-nova-blue/40 transition-colors dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:border-nova-gold/50 nova-focus-ring"
           >
-            {mobileOpen ? (
-              <X className="h-5 w-5" />
+            {menuOpen ? (
+              <X className="h-4 w-4" />
             ) : (
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4" />
             )}
+            <span className="hidden sm:inline">Menu</span>
           </button>
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Slide-down Full Navigation Drawer (all 13 routes + glossy stickers) */}
       <AnimatePresence>
-        {mobileOpen && (
+        {menuOpen && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.22, ease: "easeInOut" }}
-            className="xl:hidden overflow-hidden border-t border-nova-navy/10 dark:border-white/10 bg-nova-white dark:bg-nova-navy-deep"
+            transition={{ duration: 0.2, ease: "easeInOut" }}
+            className="overflow-hidden border-t border-nova-navy/10 bg-white/95 backdrop-blur-xl dark:border-white/10 dark:bg-[#0B1324]/95"
           >
-            <div className="nova-container py-5 space-y-5 max-h-[82vh] overflow-y-auto">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                {PRIMARY_NAV.map((item) => {
-                  const active = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                        active
-                          ? "bg-nova-navy text-nova-white dark:bg-nova-gold dark:text-nova-navy"
-                          : "text-nova-navy/85 dark:text-nova-white/85 hover:bg-nova-navy/5 dark:hover:bg-white/10"
-                      }`}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </div>
-
-              <div className="border-t border-nova-navy/10 dark:border-white/10 pt-4">
-                <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-nova-blue dark:text-nova-gold mb-2.5">
-                  Academic Pillars
+            <div className="nova-container max-h-[82vh] space-y-6 overflow-y-auto py-6">
+              <div>
+                <p className="mb-3 px-1 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-nova-blue dark:text-nova-gold">
+                  Explore NOVA
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {SUBJECT_LINKS.map((item) => {
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                  {PRIMARY_NAV.map((item) => {
                     const active = pathname === item.href;
                     return (
                       <Link
                         key={item.href}
                         href={item.href}
-                        className={`rounded-xl border px-3.5 py-2.5 transition-colors ${
+                        className={`rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                           active
-                            ? "border-nova-blue bg-nova-blue/10 dark:border-nova-gold dark:bg-nova-gold/15"
-                            : "border-nova-navy/10 dark:border-white/10 hover:border-nova-blue/40 dark:hover:border-nova-gold/40"
+                            ? "bg-nova-blue text-white dark:bg-nova-gold dark:text-nova-navy"
+                            : "bg-nova-navy/[0.03] text-nova-navy/85 hover:bg-nova-blue/10 hover:text-nova-blue dark:bg-white/[0.04] dark:text-white/85 dark:hover:bg-white/10"
                         }`}
                       >
-                        <div className="text-sm font-semibold text-nova-navy dark:text-nova-white">
-                          {item.label}
-                        </div>
-                        <div className="text-xs text-nova-navy/65 dark:text-nova-white/65 mt-0.5">
-                          {item.description}
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                  <Link
+                    href="/academics"
+                    className={`rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                      pathname === "/academics"
+                        ? "bg-nova-blue text-white dark:bg-nova-gold dark:text-nova-navy"
+                        : "bg-nova-navy/[0.03] text-nova-navy/85 hover:bg-nova-blue/10 hover:text-nova-blue dark:bg-white/[0.04] dark:text-white/85 dark:hover:bg-white/10"
+                    }`}
+                  >
+                    Academics
+                  </Link>
+                </div>
+              </div>
+
+              <div className="border-t border-nova-navy/10 pt-5 dark:border-white/10">
+                <div className="mb-3 flex items-center justify-between px-1">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-nova-blue dark:text-nova-gold">
+                    Academic Pillars
+                  </p>
+                  <Link
+                    href="/departments"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-nova-blue hover:underline dark:text-nova-gold"
+                  >
+                    All Departments
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                  {SUBJECT_LINKS.map((item) => {
+                    const active = pathname === item.href;
+                    const slug = getSlugFromHref(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`group flex items-center gap-3 rounded-2xl border p-3 transition-all ${
+                          active
+                            ? "border-nova-blue bg-nova-blue/8 dark:border-nova-gold dark:bg-nova-gold/12"
+                            : "border-nova-navy/10 bg-white hover:border-nova-blue/40 hover:shadow-sm dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-nova-gold/40"
+                        }`}
+                      >
+                        <SubjectSticker subject={slug} size="sm" />
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-bold text-nova-navy dark:text-white">
+                            {item.label}
+                          </div>
+                          {item.description && (
+                            <div className="truncate text-xs text-nova-navy/60 dark:text-white/60">
+                              {item.description}
+                            </div>
+                          )}
                         </div>
                       </Link>
                     );

@@ -9,16 +9,17 @@
   }
 
   body {
-    @apply bg-nova-white text-nova-navy antialiased selection:bg-nova-gold/30 selection:text-nova-navy dark:bg-[#0B1324] dark:text-nova-white dark:selection:bg-nova-gold/35 dark:selection:text-white;
+    @apply bg-[#F5F6FA] text-nova-navy antialiased selection:bg-nova-blue/20 selection:text-nova-navy dark:bg-[#0B1324] dark:text-nova-white dark:selection:bg-nova-gold/30 dark:selection:text-white;
     overflow-x: hidden;
   }
 
-  /* Ensure serif display numerals align cleanly on the baseline (no old-style dips) */
   h1,
   h2,
   h3,
   h4,
-  .font-serif {
+  .font-serif,
+  .font-display {
+    font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
     font-variant-numeric: lining-nums tabular-nums;
   }
 }
@@ -29,80 +30,111 @@
   }
 
   .nova-card {
-    @apply rounded-2xl border border-nova-navy/10 bg-white/95 shadow-academic transition-all duration-300 dark:border-white/10 dark:bg-[#101B32]/85 dark:shadow-academic-lg;
+    @apply rounded-2xl border border-nova-navy/[0.08] bg-white shadow-academic transition-all duration-300 dark:border-white/10 dark:bg-[#101B32]/90;
   }
 
-  .nova-glass {
-    @apply bg-white/85 backdrop-blur-xl border border-nova-navy/10 dark:bg-[#0B1324]/85 dark:border-white/10;
+  .nova-card-hover {
+    @apply hover:-translate-y-0.5 hover:shadow-academic-lg hover:border-nova-blue/25 dark:hover:border-nova-gold/35;
   }
 
-  .nova-glass-spatial {
-    @apply bg-[#101B32]/75 backdrop-blur-xl border border-white/[0.12] shadow-academic-lg;
+  .nova-airy-bg {
+    background-color: #f5f6fa;
+    background-image:
+      radial-gradient(ellipse 60% 50% at 85% 15%, rgba(49, 86, 163, 0.13), transparent 65%),
+      radial-gradient(ellipse 50% 45% at 72% 65%, rgba(214, 173, 85, 0.14), transparent 60%),
+      radial-gradient(ellipse 45% 40% at 10% 80%, rgba(49, 86, 163, 0.06), transparent 60%);
+  }
+
+  .dark .nova-airy-bg {
+    background-color: #0b1324;
+    background-image:
+      radial-gradient(ellipse 65% 50% at 80% 18%, rgba(49, 86, 163, 0.25), transparent 64%),
+      radial-gradient(ellipse 50% 45% at 20% 80%, rgba(214, 173, 85, 0.09), transparent 60%);
   }
 
   .nova-spatial-bg {
-    background-color: #0b1324;
-    background-image:
-      radial-gradient(ellipse 68% 52% at 78% 18%, rgba(49, 86, 163, 0.24), transparent 64%),
-      radial-gradient(ellipse 52% 44% at 18% 82%, rgba(214, 173, 85, 0.08), transparent 60%),
-      linear-gradient(180deg, #0b1324 0%, #101b32 60%, #0b1324 100%);
+    @apply nova-airy-bg;
+  }
+
+  .nova-glass {
+    @apply bg-white/85 backdrop-blur-xl border border-nova-navy/[0.08] dark:bg-[#0B1324]/85 dark:border-white/10;
   }
 
   .nova-focus-ring {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nova-gold focus-visible:ring-offset-2 focus-visible:ring-offset-nova-white dark:focus-visible:ring-offset-[#0B1324];
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nova-blue focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F6FA] dark:focus-visible:ring-nova-gold dark:focus-visible:ring-offset-[#0B1324];
   }
 }
 
-/* Subtle institutional SVG diagram motion */
-@keyframes nova-dash-flow {
-  to {
-    stroke-dashoffset: -48;
-  }
+/* Vibrant glossy 3D-style subject stickers */
+.sticker-math {
+  background: linear-gradient(145deg, #60a5fa 0%, #3156a3 52%, #1d4ed8 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.45),
+    0 8px 18px -5px rgba(49, 86, 163, 0.55);
 }
 
-@keyframes nova-orbit-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.sticker-physics {
+  background: linear-gradient(145deg, #fcd34d 0%, #f59e0b 52%, #d97706 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.5),
+    0 8px 18px -5px rgba(245, 158, 11, 0.55);
 }
 
-@keyframes nova-pulse-node {
+.sticker-english {
+  background: linear-gradient(145deg, #c084fc 0%, #9333ea 52%, #7e22ce 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.45),
+    0 8px 18px -5px rgba(147, 51, 234, 0.5);
+}
+
+.sticker-programming {
+  background: linear-gradient(145deg, #34d399 0%, #059669 52%, #047857 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.45),
+    0 8px 18px -5px rgba(5, 150, 105, 0.52);
+}
+
+.sticker-olympiad {
+  background: linear-gradient(145deg, #f3d280 0%, #d6ad55 52%, #b38a35 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.55),
+    0 8px 18px -5px rgba(214, 173, 85, 0.55);
+}
+
+/* Gentle floating motion for Hero crystal & badges */
+@keyframes nova-float {
   0%,
   100% {
-    opacity: 0.45;
-    transform: scale(1);
+    transform: translateY(0px);
   }
   50% {
-    opacity: 1;
-    transform: scale(1.18);
+    transform: translateY(-7px);
   }
 }
 
-.nova-svg-flow {
-  animation: nova-dash-flow 7s linear infinite;
+.nova-float {
+  animation: nova-float 5.5s ease-in-out infinite;
 }
 
-.nova-svg-orbit {
-  transform-origin: center;
-  animation: nova-orbit-spin 36s linear infinite;
+.nova-float-delayed {
+  animation: nova-float 6.4s ease-in-out 1.2s infinite;
 }
 
-.nova-svg-pulse {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: nova-pulse-node 3.6s ease-in-out infinite;
+/* Reduced effects mode toggled by user */
+.nova-reduced-effects *,
+.nova-reduced-effects *::before,
+.nova-reduced-effects *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .nova-svg-flow,
-  .nova-svg-orbit,
-  .nova-svg-pulse {
+  .nova-float,
+  .nova-float-delayed {
     animation: none;
   }
 }

@@ -7,39 +7,75 @@ type Theme = "light" | "dark";
 interface ThemeContextValue {
   theme: Theme;
   toggleTheme: () => void;
+  effectsEnabled: boolean;
+  toggleEffects: () => void;
   mounted: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "dark",
+  theme: "light",
   toggleTheme: () => {},
+  effectsEnabled: true,
+  toggleEffects: () => {},
   mounted: false,
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("dark");
+  const [theme, setTheme] = useState<Theme>("light");
+  const [effectsEnabled, setEffectsEnabled] = useState(true);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const stored = window.localStorage.getItem("nova-theme") as Theme | null;
-    const initial: Theme = stored === "light" ? "light" : "dark";
-
-    setTheme(initial);
-    document.documentElement.classList.toggle("dark", initial === "dark");
     setMounted(true);
+    try {
+      const storedTheme = localStorage.getItem("nova-theme") as Theme | null;
+      if (storedTheme === "dark" || storedTheme === "light") {
+        setTheme(storedTheme);
+        document.documentElement.classList.toggle("dark", storedTheme === "dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
+
+      const storedEffects = localStorage.getItem("nova-effects");
+      if (storedEffects === "off") {
+        setEffectsEnabled(false);
+        document.documentElement.classList.add("nova-reduced-effects");
+      }
+    } catch {
+      // Safe fallback
+    }
   }, []);
 
   const toggleTheme = () => {
     setTheme((prev) => {
       const next: Theme = prev === "dark" ? "light" : "dark";
       document.documentElement.classList.toggle("dark", next === "dark");
-      window.localStorage.setItem("nova-theme", next);
+      try {
+        localStorage.setItem("nova-theme", next);
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+  };
+
+  const toggleEffects = () => {
+    setEffectsEnabled((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("nova-reduced-effects", !next);
+      try {
+        localStorage.setItem("nova-effects", next ? "on" : "off");
+      } catch {
+        // Ignore storage error
+      }
       return next;
     });
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, mounted }}>
+    <ThemeContext.Provider
+      value={{ theme, toggleTheme, effectsEnabled, toggleEffects, mounted }}
+    >
       {children}
     </ThemeContext.Provider>
   );
