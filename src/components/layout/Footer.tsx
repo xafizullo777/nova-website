@@ -54,6 +54,14 @@ export function Footer() {
             >
               Kabinet
             </Link>
+            <a
+              href="https://t.me/Nova_olympiad"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-nova-gold transition-colors"
+            >
+              Telegram (@Nova_olympiad)
+            </a>
           </div>
         </div>
 

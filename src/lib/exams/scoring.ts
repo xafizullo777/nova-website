@@ -323,3 +323,35 @@ export function prepareExamPresentation(
         : item.presentedOptions,
   }));
 }
+
+export function isChallengeAnswerCorrect(
+  userAnswer: string,
+  acceptedAnswers: string[]
+): boolean {
+  const normUser = normalizeTextAnswer(userAnswer);
+  if (!normUser) return false;
+  const userNum = parseNumericValue(userAnswer);
+
+  for (const candidate of acceptedAnswers) {
+    for (const part of candidate.split("|")) {
+      const normCand = normalizeTextAnswer(part);
+      if (!normCand) continue;
+      if (normUser === normCand) return true;
+      if (userNum !== null) {
+        const candNum = parseNumericValue(part);
+        if (candNum !== null && Math.abs(userNum - candNum) < 1e-6) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+export function normalizeGradeNumber(grade: string | null | undefined): string {
+  const match = String(grade || "").match(/\d+/);
+  if (!match) return "";
+  const num = Number(match[0]);
+  if (num >= 5 && num <= 11) return String(num);
+  return "";
+}

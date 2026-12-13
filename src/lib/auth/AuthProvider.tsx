@@ -9,6 +9,10 @@ import React, {
 } from "react";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import type { SubjectSlug } from "@/types";
+import {
+  isChallengeAnswerCorrect,
+  evaluateExamAnswers,
+} from "@/lib/exams/scoring";
 
 export type UserRole = "student" | "member" | "admin";
 export type MembershipStatus = "not_applied" | "pending" | "approved" | "rejected";
@@ -160,6 +164,56 @@ export interface SatAttempt {
   submittedAt: string;
 }
 
+export interface ChallengeItem {
+  id: string;
+  title: string;
+  subjectSlug: SubjectSlug;
+  gradeCategory: string;
+  prompt: string;
+  imageUrl?: string | null;
+  acceptedAnswers: string[];
+  points: number;
+  hint?: string | null;
+  explanation?: string | null;
+  isActive: boolean;
+  endsAt?: string | null;
+  createdAt: string;
+}
+
+export interface ChallengeSubmission {
+  id: string;
+  challengeId: string;
+  userId: string;
+  studentName: string;
+  studentGrade: string;
+  answer: string;
+  isCorrect: boolean;
+  pointsAwarded: number;
+  createdAt: string;
+}
+
+export interface LeaderboardExamScore {
+  examId: string;
+  userId: string;
+  studentName: string;
+  studentGrade: string;
+  score: number;
+  weightedScore: number;
+  totalQuestions: number;
+  timeSpentSeconds: number;
+  submittedAt: string;
+}
+
+export interface LeaderboardChallengeScore {
+  challengeId: string;
+  userId: string;
+  studentName: string;
+  studentGrade: string;
+  isCorrect: boolean;
+  pointsAwarded: number;
+  createdAt: string;
+}
+
 interface AuthResult {
   ok: boolean;
   error?: string;
@@ -179,6 +233,10 @@ interface AuthContextValue {
   satExams: SatExam[];
   satAttempts: SatAttempt[];
   lessons: LessonItem[];
+  challenges: ChallengeItem[];
+  challengeSubmissions: ChallengeSubmission[];
+  leaderboardExamScores: LeaderboardExamScore[];
+  leaderboardChallengeScores: LeaderboardChallengeScore[];
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (params: {
     fullName: string;
@@ -293,9 +351,27 @@ interface AuthContextValue {
   deleteLesson: (id: string) => Promise<void>;
   uploadMediaImage: (
     file: File,
-    folder: "lessons" | "exams"
+    folder: "lessons" | "exams" | "challenges"
   ) => Promise<{ ok: boolean; url?: string; error?: string }>;
   deleteMediaImage: (url: string) => Promise<void>;
+  createChallenge: (params: {
+    title: string;
+    subjectSlug: SubjectSlug;
+    gradeCategory: string;
+    prompt: string;
+    imageUrl?: string | null;
+    acceptedAnswers: string[];
+    points: number;
+    hint?: string | null;
+    explanation?: string | null;
+    endsAt?: string | null;
+  }) => Promise<AuthResult>;
+  toggleChallengeActive: (id: string, isActive: boolean) => Promise<void>;
+  deleteChallenge: (id: string) => Promise<void>;
+  submitChallengeAnswer: (params: {
+    challengeId: string;
+    answer: string;
+  }) => Promise<{ ok: boolean; isCorrect?: boolean; pointsAwarded?: number; error?: string }>;
 }
 
 const STORAGE_KEYS = {
@@ -309,6 +385,8 @@ const STORAGE_KEYS = {
   satExams: "nova_v9_demo_sat_exams",
   satAttempts: "nova_v9_demo_sat_attempts",
   lessons: "nova_v10_demo_lessons",
+  challenges: "nova_v11_demo_challenges",
+  challengeSubmissions: "nova_v11_demo_challenge_subs",
 };
 
 const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
@@ -373,6 +451,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [satExams, setSatExams] = useState<SatExam[]>([]);
   const [satAttempts, setSatAttempts] = useState<SatAttempt[]>([]);
   const [lessons, setLessons] = useState<LessonItem[]>([]);
+  const [challenges, setChallenges] = useState<ChallengeItem[]>([]);
+  const [challengeSubmissions, setChallengeSubmissions] = useState<ChallengeSubmission[]>([]);
+  const [leaderboardExamScores, setLeaderboardExamScores] = useState<LeaderboardExamScore[]>([]);
+  const [leaderboardChallengeScores, setLeaderboardChallengeScores] = useState<LeaderboardChallengeScore[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -388,6 +470,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             { data: publicCal },
             { data: publicExams },
             { data: publicLessons },
+            { data: publicChallenges },
+            { data: lbExams },
+            { data: lbChallenges },
           ] = await Promise.all([
             supabase
               .from("olympiads")
@@ -409,6 +494,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               .from("lessons")
               .select("*")
               .order("created_at", { ascending: false }),
+            supabase
+              .from("challenges")
+              .select("*")
+              .order("created_at", { ascending: false }),
+            supabase.rpc("get_leaderboard_exam_scores"),
+            supabase.rpc("get_leaderboard_challenge_scores"),
           ]);
 
           if (active && publicOlympiads) {
@@ -503,6 +594,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             );
           }
 
+          if (active && publicChallenges) {
+            setChallenges(
+              publicChallenges.map((c: Record<string, unknown>) => ({
+                id: String(c.id),
+                title: String(c.title || ""),
+                subjectSlug: (c.subject_slug as SubjectSlug) || "mathematics",
+                gradeCategory: String(c.grade_category || "5–11-sinflar"),
+                prompt: String(c.prompt || ""),
+                imageUrl: (c.image_url as string) || null,
+                acceptedAnswers: Array.isArray(c.accepted_answers)
+                  ? (c.accepted_answers as string[])
+                  : [],
+                points: Number(c.points) || 10,
+                hint: (c.hint as string) || null,
+                explanation: (c.explanation as string) || null,
+                isActive: c.is_active !== false,
+                endsAt: (c.ends_at as string) || null,
+                createdAt: new Date(String(c.created_at)).toLocaleDateString(),
+              }))
+            );
+          }
+
+          if (active && Array.isArray(lbExams)) {
+            setLeaderboardExamScores(
+              lbExams.map((r: Record<string, unknown>) => ({
+                examId: String(r.exam_id),
+                userId: String(r.user_id),
+                studentName: String(r.student_name || "O'quvchi"),
+                studentGrade: String(r.student_grade || ""),
+                score: Number(r.score) || 0,
+                weightedScore: Number(r.weighted_score ?? r.score) || 0,
+                totalQuestions: Number(r.total_questions) || 0,
+                timeSpentSeconds: Number(r.time_spent_seconds) || 0,
+                submittedAt: String(r.submitted_at || ""),
+              }))
+            );
+          }
+
+          if (active && Array.isArray(lbChallenges)) {
+            setLeaderboardChallengeScores(
+              lbChallenges.map((r: Record<string, unknown>) => ({
+                challengeId: String(r.challenge_id),
+                userId: String(r.user_id),
+                studentName: String(r.student_name || "O'quvchi"),
+                studentGrade: String(r.student_grade || ""),
+                isCorrect: Boolean(r.is_correct),
+                pointsAwarded: Number(r.points_awarded) || 0,
+                createdAt: String(r.created_at || ""),
+              }))
+            );
+          }
+
           const { data: sessionData } = await supabase.auth.getSession();
           const authUser = sessionData.session?.user;
           if (authUser && active) {
@@ -554,6 +697,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     .eq("user_id", authUser.id)
                     .order("submitted_at", { ascending: false });
 
+            const challengeSubsQuery =
+              role === "admin"
+                ? supabase
+                    .from("challenge_submissions")
+                    .select("*")
+                    .order("created_at", { ascending: false })
+                : supabase
+                    .from("challenge_submissions")
+                    .select("*")
+                    .eq("user_id", authUser.id)
+                    .order("created_at", { ascending: false });
+
             const [
               { data: regs },
               { data: apps },
@@ -561,6 +716,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               { data: certs },
               { data: allProfiles },
               { data: attemptsData },
+              { data: challengeSubsData },
             ] = await Promise.all([
               supabase
                 .from("olympiad_registrations")
@@ -583,6 +739,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     .order("created_at", { ascending: false })
                 : Promise.resolve({ data: null }),
               attemptsQuery,
+              challengeSubsQuery,
             ]);
 
             if (active && regs) {
@@ -666,6 +823,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }))
               );
             }
+
+            if (active && challengeSubsData) {
+              setChallengeSubmissions(
+                challengeSubsData.map((s: Record<string, unknown>) => ({
+                  id: String(s.id),
+                  challengeId: String(s.challenge_id),
+                  userId: String(s.user_id),
+                  studentName: String(s.student_name || "O'quvchi"),
+                  studentGrade: String(s.student_grade || ""),
+                  answer: String(s.answer || ""),
+                  isCorrect: Boolean(s.is_correct),
+                  pointsAwarded: Number(s.points_awarded) || 0,
+                  createdAt: new Date(String(s.created_at)).toLocaleString(),
+                }))
+              );
+            }
           }
         } catch {
           // Graceful fallback
@@ -720,6 +893,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSatExams(storedSatExams);
         setSatAttempts(storedSatAttempts);
         const storedLessons = safeReadJSON<LessonItem[]>(STORAGE_KEYS.lessons, []);
+        const storedChallenges = safeReadJSON<ChallengeItem[]>(STORAGE_KEYS.challenges, []);
+        const storedChallengeSubs = safeReadJSON<ChallengeSubmission[]>(STORAGE_KEYS.challengeSubmissions, []);
+        setChallenges(storedChallenges);
+        setChallengeSubmissions(storedChallengeSubs);
+        setLeaderboardChallengeScores(
+          storedChallengeSubs.map((s) => ({
+            challengeId: s.challengeId,
+            userId: s.userId,
+            studentName: s.studentName,
+            studentGrade: s.studentGrade,
+            isCorrect: s.isCorrect,
+            pointsAwarded: s.pointsAwarded,
+            createdAt: s.createdAt,
+          }))
+        );
         setLessons(storedLessons);
         setProfiles([
           {
@@ -1634,22 +1822,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const supabase = getSupabaseClient();
       if (supabase) {
-        const { data, error } = await supabase
+        const targetExam = satExams.find((e) => e.id === params.examId);
+        const computedWeighted = targetExam
+          ? evaluateExamAnswers(targetExam, params.answers).earnedPoints
+          : params.score;
+
+        const basePayload = {
+          exam_id: params.examId,
+          user_id: user.id,
+          student_name: user.fullName,
+          student_grade: user.grade,
+          answers: params.answers,
+          score: params.score,
+          total_questions: params.totalQuestions,
+          time_spent_seconds: params.timeSpentSeconds,
+          tab_switches: params.tabSwitches,
+          terminated_by_anticheat: params.terminatedByAnticheat,
+        };
+
+        let { data, error } = await supabase
           .from("sat_attempts")
-          .insert({
-            exam_id: params.examId,
-            user_id: user.id,
-            student_name: user.fullName,
-            student_grade: user.grade,
-            answers: params.answers,
-            score: params.score,
-            total_questions: params.totalQuestions,
-            time_spent_seconds: params.timeSpentSeconds,
-            tab_switches: params.tabSwitches,
-            terminated_by_anticheat: params.terminatedByAnticheat,
-          })
+          .insert({ ...basePayload, weighted_score: computedWeighted })
           .select("*")
           .single();
+
+        if (error && error.message?.toLowerCase().includes("weighted_score")) {
+          const retry = await supabase
+            .from("sat_attempts")
+            .insert(basePayload)
+            .select("*")
+            .single();
+          data = retry.data;
+          error = retry.error;
+        }
 
         if (error) {
           return { ok: false, error: error.message };
@@ -1692,7 +1897,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       safeWriteJSON(STORAGE_KEYS.satAttempts, nextList);
       return { ok: true, attempt };
     },
-    [satAttempts, user]
+    [satAttempts, satExams, user]
   );
 
   const deleteSatAttempt = useCallback(
@@ -1712,7 +1917,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const uploadMediaImage = useCallback(
     async (
       file: File,
-      folder: "lessons" | "exams"
+      folder: "lessons" | "exams" | "challenges"
     ): Promise<{ ok: boolean; url?: string; error?: string }> => {
       if (!file.type.startsWith("image/")) {
         return { ok: false, error: "Faqat rasm fayllari (PNG, JPG, WebP) ruxsat etiladi." };
@@ -1844,6 +2049,244 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [lessons, deleteMediaImage]
   );
 
+  const createChallenge = useCallback(
+    async (params: {
+      title: string;
+      subjectSlug: SubjectSlug;
+      gradeCategory: string;
+      prompt: string;
+      imageUrl?: string | null;
+      acceptedAnswers: string[];
+      points: number;
+      hint?: string | null;
+      explanation?: string | null;
+      endsAt?: string | null;
+    }): Promise<AuthResult> => {
+      if (!params.title.trim() || !params.prompt.trim()) {
+        return { ok: false, error: "Sarlavha va masala matnini kiriting." };
+      }
+      const cleanAnswers = params.acceptedAnswers
+        .map((a) => a.trim())
+        .filter(Boolean);
+      if (cleanAnswers.length === 0) {
+        return { ok: false, error: "Kamida bitta to'g'ri javob kiriting." };
+      }
+
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("challenges")
+          .insert({
+            title: params.title.trim(),
+            subject_slug: params.subjectSlug,
+            grade_category: params.gradeCategory.trim() || "5–11-sinflar",
+            prompt: params.prompt.trim(),
+            image_url: params.imageUrl?.trim() || null,
+            accepted_answers: cleanAnswers,
+            points: Math.max(1, Math.round(params.points || 10)),
+            hint: params.hint?.trim() || null,
+            explanation: params.explanation?.trim() || null,
+            ends_at: params.endsAt || null,
+            is_active: true,
+            created_by: user?.id || null,
+          })
+          .select("*")
+          .single();
+
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+        const item: ChallengeItem = {
+          id: data.id,
+          title: data.title,
+          subjectSlug: (data.subject_slug as SubjectSlug) || params.subjectSlug,
+          gradeCategory: data.grade_category || "5–11-sinflar",
+          prompt: data.prompt,
+          imageUrl: data.image_url || null,
+          acceptedAnswers: Array.isArray(data.accepted_answers)
+            ? (data.accepted_answers as string[])
+            : cleanAnswers,
+          points: Number(data.points) || 10,
+          hint: data.hint || null,
+          explanation: data.explanation || null,
+          isActive: data.is_active !== false,
+          endsAt: data.ends_at || null,
+          createdAt: new Date(data.created_at).toLocaleDateString(),
+        };
+        setChallenges((prev) => [item, ...prev]);
+        return { ok: true };
+      }
+
+      const item: ChallengeItem = {
+        id: `ch-${Date.now()}`,
+        title: params.title.trim(),
+        subjectSlug: params.subjectSlug,
+        gradeCategory: params.gradeCategory.trim() || "5–11-sinflar",
+        prompt: params.prompt.trim(),
+        imageUrl: params.imageUrl?.trim() || null,
+        acceptedAnswers: cleanAnswers,
+        points: Math.max(1, Math.round(params.points || 10)),
+        hint: params.hint?.trim() || null,
+        explanation: params.explanation?.trim() || null,
+        isActive: true,
+        endsAt: params.endsAt || null,
+        createdAt: new Date().toLocaleDateString(),
+      };
+      const nextList = [item, ...challenges];
+      setChallenges(nextList);
+      safeWriteJSON(STORAGE_KEYS.challenges, nextList);
+      return { ok: true };
+    },
+    [challenges, user?.id]
+  );
+
+  const toggleChallengeActive = useCallback(
+    async (id: string, isActive: boolean) => {
+      const nextList = challenges.map((c) =>
+        c.id === id ? { ...c, isActive } : c
+      );
+      setChallenges(nextList);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase
+          .from("challenges")
+          .update({ is_active: isActive })
+          .eq("id", id);
+      } else {
+        safeWriteJSON(STORAGE_KEYS.challenges, nextList);
+      }
+    },
+    [challenges]
+  );
+
+  const deleteChallenge = useCallback(
+    async (id: string) => {
+      const target = challenges.find((c) => c.id === id);
+      const nextList = challenges.filter((c) => c.id !== id);
+      setChallenges(nextList);
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase.from("challenges").delete().eq("id", id);
+        if (target?.imageUrl) {
+          await deleteMediaImage(target.imageUrl);
+        }
+      } else {
+        safeWriteJSON(STORAGE_KEYS.challenges, nextList);
+      }
+    },
+    [challenges, deleteMediaImage]
+  );
+
+  const submitChallengeAnswer = useCallback(
+    async (params: {
+      challengeId: string;
+      answer: string;
+    }): Promise<{
+      ok: boolean;
+      isCorrect?: boolean;
+      pointsAwarded?: number;
+      error?: string;
+    }> => {
+      if (!user) {
+        return { ok: false, error: "Javob yuborish uchun tizimga kiring." };
+      }
+      const target = challenges.find((c) => c.id === params.challengeId);
+      if (!target) {
+        return { ok: false, error: "Masala topilmadi." };
+      }
+      if (!params.answer.trim()) {
+        return { ok: false, error: "Javobingizni kiriting." };
+      }
+      const already = challengeSubmissions.find(
+        (s) => s.challengeId === params.challengeId && s.userId === user.id
+      );
+      if (already) {
+        return { ok: false, error: "Siz bu masalaga allaqachon javob yuborgansiz." };
+      }
+
+      const isCorrect = isChallengeAnswerCorrect(
+        params.answer,
+        target.acceptedAnswers
+      );
+      const pointsAwarded = isCorrect ? target.points : 0;
+
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("challenge_submissions")
+          .insert({
+            challenge_id: params.challengeId,
+            user_id: user.id,
+            student_name: user.fullName,
+            student_grade: user.grade,
+            answer: params.answer.trim(),
+            is_correct: isCorrect,
+            points_awarded: pointsAwarded,
+          })
+          .select("*")
+          .single();
+
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+        const sub: ChallengeSubmission = {
+          id: data.id,
+          challengeId: data.challenge_id,
+          userId: data.user_id,
+          studentName: data.student_name,
+          studentGrade: data.student_grade || user.grade,
+          answer: data.answer,
+          isCorrect: Boolean(data.is_correct),
+          pointsAwarded: Number(data.points_awarded) || 0,
+          createdAt: new Date(data.created_at).toLocaleString(),
+        };
+        setChallengeSubmissions((prev) => [sub, ...prev]);
+        setLeaderboardChallengeScores((prev) => [
+          {
+            challengeId: sub.challengeId,
+            userId: sub.userId,
+            studentName: sub.studentName,
+            studentGrade: sub.studentGrade,
+            isCorrect: sub.isCorrect,
+            pointsAwarded: sub.pointsAwarded,
+            createdAt: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
+        return { ok: true, isCorrect, pointsAwarded };
+      }
+
+      const sub: ChallengeSubmission = {
+        id: `chsub-${Date.now()}`,
+        challengeId: params.challengeId,
+        userId: user.id,
+        studentName: user.fullName,
+        studentGrade: user.grade,
+        answer: params.answer.trim(),
+        isCorrect,
+        pointsAwarded,
+        createdAt: new Date().toLocaleString(),
+      };
+      const nextSubs = [sub, ...challengeSubmissions];
+      setChallengeSubmissions(nextSubs);
+      safeWriteJSON(STORAGE_KEYS.challengeSubmissions, nextSubs);
+      setLeaderboardChallengeScores((prev) => [
+        {
+          challengeId: sub.challengeId,
+          userId: sub.userId,
+          studentName: sub.studentName,
+          studentGrade: sub.studentGrade,
+          isCorrect: sub.isCorrect,
+          pointsAwarded: sub.pointsAwarded,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      return { ok: true, isCorrect, pointsAwarded };
+    },
+    [challenges, challengeSubmissions, user]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -1860,6 +2303,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         satExams,
         satAttempts,
         lessons,
+        challenges,
+        challengeSubmissions,
+        leaderboardExamScores,
+        leaderboardChallengeScores,
         signIn,
         signUp,
         signInDemo,
@@ -1888,6 +2335,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         deleteLesson,
         uploadMediaImage,
         deleteMediaImage,
+        createChallenge,
+        toggleChallengeActive,
+        deleteChallenge,
+        submitChallengeAnswer,
       }}
     >
       {children}

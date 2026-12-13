@@ -7,6 +7,8 @@ const ROUTES = [
   "",
   "/olympiads",
   "/lessons",
+  "/leaderboard",
+  "/challenge",
   "/events",
   "/verify",
   "/about",

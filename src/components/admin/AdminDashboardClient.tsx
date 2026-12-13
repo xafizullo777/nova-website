@@ -19,6 +19,7 @@ import {
   Plus,
   ShieldCheck,
   Sparkles,
+  Target,
   Trash2,
   Trophy,
   Users,
@@ -36,6 +37,7 @@ import { Badge } from "@/components/ui/Badge";
 import { SubjectSticker } from "@/components/ui/SubjectSticker";
 import { AdminSatExamsTab } from "@/components/admin/AdminSatExamsTab";
 import { AdminLessonsTab } from "@/components/admin/AdminLessonsTab";
+import { AdminChallengesTab } from "@/components/admin/AdminChallengesTab";
 import type { SubjectSlug } from "@/types";
 
 type AdminTab =
@@ -43,6 +45,7 @@ type AdminTab =
   | "olympiads"
   | "exams"
   | "lessons"
+  | "challenges"
   | "calendar"
   | "memberships"
   | "certificates"
@@ -65,6 +68,7 @@ export function AdminDashboardClient() {
     olympiads,
     satExams,
     lessons,
+    challenges,
     applications,
     announcements,
     certificates,
@@ -379,6 +383,11 @@ export function AdminDashboardClient() {
               icon: PlayCircle,
             },
             {
+              id: "challenges" as const,
+              label: `Challenge (${challenges.length})`,
+              icon: Target,
+            },
+            {
               id: "calendar" as const,
               label: `Kalendar (${calendarItems.length})`,
               icon: Calendar,
@@ -422,6 +431,7 @@ export function AdminDashboardClient() {
         {/* SAT EXAMS */}
         {tab === "exams" && <AdminSatExamsTab />}
         {tab === "lessons" && <AdminLessonsTab />}
+        {tab === "challenges" && <AdminChallengesTab />}
 
         {/* OVERVIEW */}
         {tab === "overview" && (
