@@ -212,6 +212,7 @@ export function AiTutorClient() {
       }
       try {
         const res = await fetch("/api/ai/tutor", {
+          cache: "no-store",
           headers: { Authorization: `Bearer ${token}` },
         });
         const json = await res.json();
@@ -422,6 +423,7 @@ export function AiTutorClient() {
       });
 
       const json = await res.json();
+      if (res.status !== 503) setConfigured(true);
 
       if (typeof json.usedToday === "number") setUsedToday(json.usedToday);
       if (typeof json.dailyLimit === "number") setDailyLimit(json.dailyLimit);
