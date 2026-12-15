@@ -138,3 +138,13 @@
     animation: none;
   }
 }
+
+.nova-math-md .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.45rem 0.25rem;
+  margin: 0.5rem 0;
+}
+.nova-math-md .katex {
+  font-size: 1.05em;
+}

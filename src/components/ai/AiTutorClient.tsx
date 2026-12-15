@@ -22,6 +22,7 @@ import {
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { isStaffRole } from "@/lib/auth/roles";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { MathMarkdown } from "@/components/ai/MathMarkdown";
 
 const SUBJECTS = [
   "Barcha fanlar",
@@ -121,40 +122,6 @@ async function blobToBase64(blob: Blob): Promise<string> {
       resolve(idx >= 0 ? result.slice(idx + 1) : result);
     };
     reader.readAsDataURL(blob);
-  });
-}
-
-function renderFormattedText(text: string) {
-  const lines = text.split("\n");
-  return lines.map((line, lineIdx) => {
-    const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
-    return (
-      <p
-        key={lineIdx}
-        className={line.trim() === "" ? "h-2" : "leading-relaxed"}
-      >
-        {parts.map((part, pIdx) => {
-          if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-            return (
-              <strong key={pIdx} className="font-bold">
-                {part.slice(2, -2)}
-              </strong>
-            );
-          }
-          if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-            return (
-              <code
-                key={pIdx}
-                className="rounded bg-nova-navy/10 px-1.5 py-0.5 font-mono text-[12px] dark:bg-white/15"
-              >
-                {part.slice(1, -1)}
-              </code>
-            );
-          }
-          return <React.Fragment key={pIdx}>{part}</React.Fragment>;
-        })}
-      </p>
-    );
   });
 }
 
@@ -525,7 +492,7 @@ export function AiTutorClient() {
   }
 
   return (
-    <section className="nova-airy-bg py-6 pb-28 sm:py-10">
+    <section className="nova-airy-bg py-6 pb-32 sm:py-10">
       <div className="nova-container max-w-4xl">
         {/* Top Header Card */}
         <div className="rounded-3xl border border-nova-navy/10 bg-white p-4 shadow-sm dark:border-white/12 dark:bg-[#101B32] sm:p-6">
@@ -684,9 +651,10 @@ export function AiTutorClient() {
                         Ovozli xabar ({formatTimer(msg.audioDurationSec || 1)})
                       </div>
                     )}
-                    <div className="space-y-1 text-[13.5px]">
-                      {renderFormattedText(msg.text)}
-                    </div>
+                    <MathMarkdown
+                      content={msg.text}
+                      isUser={msg.role === "user"}
+                    />
                   </div>
                 </div>
               ))
