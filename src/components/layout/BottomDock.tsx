@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Award,
-  BookOpen,
+  Bot,
   Calendar,
   GraduationCap,
   Home,
@@ -58,7 +58,7 @@ export function BottomDock() {
     { label: "Taqvim", href: "/events", icon: Calendar },
     { label: "Sertifikat", href: "/verify", icon: Award },
     { label: "Tadqiqot", href: "/research", icon: Microscope },
-    { label: "Fanlar", href: "/academics", icon: BookOpen },
+    { label: "AI Ustoz", href: "/ai-ustoz", icon: Bot },
     { label: "Jamoa", href: "/leadership", icon: GraduationCap },
     { label: "Telegram", href: "https://t.me/Nova_olympiad", icon: Send, external: true },
     {
@@ -73,6 +73,8 @@ export function BottomDock() {
     if (cleanHref === "/") return pathname === "/";
     return pathname === cleanHref || pathname.startsWith(`${cleanHref}/`);
   };
+
+  if (pathname.startsWith("/exams/")) return null;
 
   return (
     <>

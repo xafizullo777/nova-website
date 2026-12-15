@@ -22,7 +22,7 @@ end $$;
 
 alter table public.profiles
   add constraint profiles_role_check
-  check (role in ('student', 'admin', 'exam_manager', 'mentor', 'content_manager', 'coordinator'));
+  check (role in ('student', 'member', 'admin', 'exam_manager', 'mentor', 'content_manager', 'coordinator'));
 
 -- 2. Yordamchi funksiyalar
 create or replace function public.get_my_role()

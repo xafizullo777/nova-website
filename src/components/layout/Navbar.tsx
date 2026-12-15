@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Award,
+  Bot,
   Calendar,
   Home,
   Menu,
@@ -31,6 +32,7 @@ const CORE_LINKS = [
   { label: "Olimpiadalar", href: "/olympiads", icon: Trophy },
   { label: "Reyting & Sinflar", href: "/leaderboard", icon: Medal },
   { label: "Haftalik Challenge", href: "/challenge", icon: Target },
+  { label: "NOVA AI Ustoz", href: "/ai-ustoz", icon: Bot },
   { label: "Darslar va Video", href: "/lessons", icon: PlayCircle },
   { label: "Imtihonlar kalendari", href: "/events", icon: Calendar },
   { label: "Sertifikat tekshirish", href: "/verify", icon: Award },
@@ -157,7 +159,7 @@ export function Navbar() {
           >
             <div className="nova-container space-y-4 py-5">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {CORE_LINKS.map((item) => {
+                {CORE_LINKS.filter((item) => !(pathname.startsWith("/exams/") && item.href === "/ai-ustoz")).map((item) => {
                   const Icon = item.icon;
                   const active = pathname === item.href;
                   return (

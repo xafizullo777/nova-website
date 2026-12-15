@@ -4,6 +4,9 @@ import React, { useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  Bot,
+  Loader2,
+  Sparkles,
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
@@ -42,6 +45,7 @@ import {
   isShortAnswerQuestion,
 } from "@/lib/exams/scoring";
 import type { SubjectSlug } from "@/types";
+import { getSupabaseClient } from "@/lib/supabase/client";
 
 const SAMPLE_JSON = `[
   {
@@ -120,6 +124,13 @@ export function AdminSatExamsTab() {
   // Questions queue
   const [questions, setQuestions] = useState<SatQuestion[]>([]);
 
+  // AI Test Generator state
+  const [aiTopic, setAiTopic] = useState("");
+  const [aiCount, setAiCount] = useState(5);
+  const [aiDifficulty, setAiDifficulty] = useState("O'rta");
+  const [aiMode, setAiMode] = useState<"mcq" | "short_answer" | "mixed">("mcq");
+  const [aiGenerating, setAiGenerating] = useState(false);
+
   // Bulk JSON paste
   const [jsonText, setJsonText] = useState("");
   const [showSample, setShowSample] = useState(false);
@@ -161,6 +172,55 @@ export function AdminSatExamsTab() {
         return a.att.timeSpentSeconds - b.att.timeSpentSeconds;
       });
     return matching.slice(0, Math.max(1, topN)).map((m) => m.att.userId);
+  };
+
+  const handleAiGenerateQuestions = async () => {
+    setError(null);
+    setSuccess(null);
+    if (!aiTopic.trim()) {
+      setError("AI uchun mavzuni kiriting (masalan: Kvadrat tenglamalar).");
+      return;
+    }
+    const supabase = getSupabaseClient();
+    const sessionRes = supabase ? await supabase.auth.getSession() : null;
+    const token = sessionRes?.data?.session?.access_token;
+    if (!token) {
+      setError("AI Test Yaratuvchi uchun tizimga kirgan bo'lishingiz kerak.");
+      return;
+    }
+
+    setAiGenerating(true);
+    try {
+      const res = await fetch("/api/ai/generate-questions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          subjectSlug,
+          gradeCategory,
+          topic: aiTopic.trim(),
+          count: aiCount,
+          difficulty: aiDifficulty,
+          questionMode: aiMode,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !Array.isArray(json.questions)) {
+        setError(json.error || "AI savollar yarata olmadi.");
+        return;
+      }
+      setQuestions((prev) => [...prev, ...json.questions]);
+      setSuccess(
+        `AI ${json.questions.length} ta savol yaratdi! Pastda tekshirib, imtihonni saqlang.`
+      );
+      setAiTopic("");
+    } catch {
+      setError("AI bilan bog'lanishda tarmoq xatoligi yuz berdi.");
+    } finally {
+      setAiGenerating(false);
+    }
   };
 
   const handleImportJson = () => {
@@ -662,6 +722,82 @@ export function AdminSatExamsTab() {
               />
               Faqat tasdiqlangan NOVA a&apos;zolari (soxta 2-akkauntdan himoya)
             </label>
+          </div>
+        </div>
+
+        {/* AI Test Generator (Admin / Staff) */}
+        <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.05] p-4 dark:border-emerald-400/25 dark:bg-emerald-500/[0.08]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+              <Bot className="h-4 w-4" />
+              NOVA AI Test Yaratuvchi (mavzu bo&apos;yicha avtomatik savollar)
+            </span>
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+              Gemini AI
+            </span>
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <input
+              type="text"
+              value={aiTopic}
+              onChange={(e) => setAiTopic(e.target.value)}
+              placeholder="Mavzu: masalan, Kvadrat tenglamalar"
+              className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs text-nova-navy outline-none focus:border-emerald-500 dark:border-white/15 dark:bg-[#0B1324] dark:text-white sm:col-span-2"
+            />
+            <select
+              value={aiCount}
+              onChange={(e) => setAiCount(Number(e.target.value))}
+              className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs font-semibold text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+            >
+              <option value={3}>3 ta savol</option>
+              <option value={5}>5 ta savol</option>
+              <option value={10}>10 ta savol</option>
+            </select>
+            <select
+              value={aiDifficulty}
+              onChange={(e) => setAiDifficulty(e.target.value)}
+              className="rounded-xl border border-nova-navy/15 bg-white px-3 py-2 text-xs font-semibold text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+            >
+              <option value="Oson">Oson (Maktab)</option>
+              <option value="O'rta">O&apos;rta (Chuqurlashtirilgan)</option>
+              <option value="Olimpiada">Qiyin (Olimpiada / SAT)</option>
+            </select>
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-semibold text-nova-navy/70 dark:text-white/70">
+                Tur:
+              </span>
+              <select
+                value={aiMode}
+                onChange={(e) =>
+                  setAiMode(e.target.value as "mcq" | "short_answer" | "mixed")
+                }
+                className="rounded-lg border border-nova-navy/15 bg-white px-2.5 py-1 text-xs font-bold text-nova-navy outline-none dark:border-white/15 dark:bg-[#0B1324] dark:text-white"
+              >
+                <option value="mcq">Test (A/B/C/D)</option>
+                <option value="short_answer">Yozma (ochiq javob)</option>
+                <option value="mixed">Aralash (Test + Yozma)</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              disabled={aiGenerating}
+              onClick={handleAiGenerateQuestions}
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {aiGenerating ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {aiGenerating
+                ? "Savollar yaratilmoqda..."
+                : "AI bilan savollar yaratish"}
+            </button>
           </div>
         </div>
 
